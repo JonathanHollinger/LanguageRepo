@@ -235,6 +235,77 @@ class TranslaterVisitor
   def visit_negation(node)
     "(-#{node.operand.accept(self)})"
   end
+
+    # Variables
+  def visit_var(node)
+    node.name
+  end
+
+  def visit_assign(node)
+    "(#{node.name} = #{node.value.accept(self)})"
+  end
+
+  # Program / Print
+  def visit_print(node)
+    "(print(#{node.value.accept(self)}))"
+  end
+
+  def visit_program(node)
+    node.statements.map { |s| s.accept(self) }.join("; ")
+  end
+
+  # Modulo
+  def visit_modulo(node)
+    "(#{node.left.accept(self)} % #{node.right.accept(self)})"
+  end
+
+  # Bitwise
+  def visit_bit_and(node)
+    "(#{node.left.accept(self)} & #{node.right.accept(self)})"
+  end
+
+  def visit_bit_or(node)
+    "(#{node.left.accept(self)} | #{node.right.accept(self)})"
+  end
+
+  def visit_bit_not(node)
+    "(~#{node.operand.accept(self)})"
+  end
+
+  def visit_shift_left(node)
+    "(#{node.left.accept(self)} << #{node.right.accept(self)})"
+  end
+
+  # Comparison
+  def visit_equals(node)
+    "(#{node.left.accept(self)} == #{node.right.accept(self)})"
+  end
+
+  def visit_less_equal(node)
+    "(#{node.left.accept(self)} <= #{node.right.accept(self)})"
+  end
+
+  def visit_greater_than(node)
+    "(#{node.left.accept(self)} > #{node.right.accept(self)})"
+  end
+
+  def visit_greater_equal(node)
+    "(#{node.left.accept(self)} >= #{node.right.accept(self)})"
+  end
+
+  # Logical
+  def visit_not(node)
+    "(!#{node.operand.accept(self)})"
+  end
+
+  def visit_and(node)
+    "(#{node.left.accept(self)} && #{node.right.accept(self)})"
+  end
+
+  # Casting
+  def visit_cast(node)
+    "(float(#{node.operand.accept(self)}))"
+  end
 end
 
 # -------------------
@@ -401,78 +472,9 @@ class EvaluatorVisitor
   end
 end
 
-# -------------------
-# Extend TranslaterVisitor for all new nodes
-# -------------------
-class TranslaterVisitor
-  # Variables
-  def visit_var(node)
-    node.name
-  end
+# # -------------------
+# # Extend TranslaterVisitor for all new nodes
+# # -------------------
+# class TranslaterVisitor
 
-  def visit_assign(node)
-    "(#{node.name} = #{node.value.accept(self)})"
-  end
-
-  # Program / Print
-  def visit_print(node)
-    "(print(#{node.value.accept(self)}))"
-  end
-
-  def visit_program(node)
-    node.statements.map { |s| s.accept(self) }.join("; ")
-  end
-
-  # Modulo
-  def visit_modulo(node)
-    "(#{node.left.accept(self)} % #{node.right.accept(self)})"
-  end
-
-  # Bitwise
-  def visit_bit_and(node)
-    "(#{node.left.accept(self)} & #{node.right.accept(self)})"
-  end
-
-  def visit_bit_or(node)
-    "(#{node.left.accept(self)} | #{node.right.accept(self)})"
-  end
-
-  def visit_bit_not(node)
-    "(~#{node.operand.accept(self)})"
-  end
-
-  def visit_shift_left(node)
-    "(#{node.left.accept(self)} << #{node.right.accept(self)})"
-  end
-
-  # Comparison
-  def visit_equals(node)
-    "(#{node.left.accept(self)} == #{node.right.accept(self)})"
-  end
-
-  def visit_less_equal(node)
-    "(#{node.left.accept(self)} <= #{node.right.accept(self)})"
-  end
-
-  def visit_greater_than(node)
-    "(#{node.left.accept(self)} > #{node.right.accept(self)})"
-  end
-
-  def visit_greater_equal(node)
-    "(#{node.left.accept(self)} >= #{node.right.accept(self)})"
-  end
-
-  # Logical
-  def visit_not(node)
-    "(!#{node.operand.accept(self)})"
-  end
-
-  def visit_and(node)
-    "(#{node.left.accept(self)} && #{node.right.accept(self)})"
-  end
-
-  # Casting
-  def visit_cast(node)
-    "(float(#{node.operand.accept(self)}))"
-  end
-end
+# end
