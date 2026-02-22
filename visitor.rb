@@ -147,7 +147,7 @@ class EvaluatorVisitor
   def visit_add(node)
     l = node.left.accept(self)
     r = node.right.accept(self)
-    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimitive) || r.is_a?(FloatPrimitive)))
       raise "Type error"
     end
     if [l,r].all?{|n| n.is_a?(IntegerPrimitive)}
@@ -160,7 +160,7 @@ class EvaluatorVisitor
   def visit_subtract(node)
     l = node.left.accept(self)
     r = node.right.accept(self)
-    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimitive) || r.is_a?(FloatPrimitive)))
       raise "Type error"
     end
     if [l,r].all?{|n| n.is_a?(IntegerPrimitive)}
@@ -173,7 +173,7 @@ class EvaluatorVisitor
   def visit_multiply(node)
     l = node.left.accept(self)
     r = node.right.accept(self)
-    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimitive) || r.is_a?(FloatPrimitive)))
       raise "Type error"
     end
     if [l,r].all?{|n| n.is_a?(IntegerPrimitive)}
@@ -186,7 +186,7 @@ class EvaluatorVisitor
   def visit_divide(node)
     l = node.left.accept(self)
     r = node.right.accept(self)
-    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimitive) || r.is_a?(FloatPrimitive)))
       raise "Type error"
     end
     FloatPrimitive.new(l.value.to_f / r.value.to_f)
@@ -458,23 +458,16 @@ class EvaluatorVisitor
     BooleanPrimitive.new(l.value && r.value)
   end
 
-  # Casting
+    # Casting
   def visit_cast(node)
     op = node.operand.accept(self)
-    case node.target_type
-    when FloatPrimitive
+
+    if node.target_type == FloatPrimitive
       FloatPrimitive.new(op.value.to_f)
-    when IntegerPrimitive
+    elsif node.target_type == IntegerPrimitive
       IntegerPrimitive.new(op.value.to_i)
     else
-      raise "Unknown cast type"
+      raise "Unknown cast type: #{node.target_type}"
     end
   end
 end
-
-# # -------------------
-# # Extend TranslaterVisitor for all new nodes
-# # -------------------
-# class TranslaterVisitor
-
-# end

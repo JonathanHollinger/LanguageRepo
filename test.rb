@@ -78,12 +78,12 @@ translation7 = expr7.accept(translator)
 assert("expr7 value") { result7.value == -1 }
 assert("expr7 translation") { translation7 == "((~5) | (~8))" }
 
-# float(7) / 2
-# expr8 = Divide.new(Cast.new(FloatPrimitive, IntegerPrimitive.new(7)), IntegerPrimitive.new(2))
-# result8 = expr8.accept(evaluator)
-# translation8 = expr8.accept(translator)
-# assert("expr8 value") { result8.value == 3.5 }
-# assert("expr8 translation") { translation8 == "(float(7) / 2)" }
+Float(7) / 2
+expr8 = Divide.new(Cast.new(FloatPrimitive, IntegerPrimitive.new(7)), IntegerPrimitive.new(2))
+result8 = expr8.accept(evaluator)
+translation8 = expr8.accept(translator)
+assert("expr8 value") { result8.value == 3.5 }
+assert("expr8 translation") { translation8 == "((float(7)) / 2)" }
 
 # n = 9 & 3
 expr9 = Assign.new("n", BitAnd.new(IntegerPrimitive.new(9), IntegerPrimitive.new(3)))
