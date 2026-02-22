@@ -1,4 +1,6 @@
+# -------------------
 # Base Node class
+# -------------------
 class Node
   def accept(visitor)
     raise NotImplementedError, "Subclasses must implement accept"
@@ -135,74 +137,67 @@ class EvaluatorVisitor
   end
 
   # --- Primitives ---
-  def visit_integer_primitive(node)
-    node
-  end
-
-  def visit_float_primitive(node)
-    node
-  end
-
-  def visit_boolean_primitive(node)
-    node
-  end
-
-  def visit_string_primitive(node)
-    node
-  end
-
-  def visit_null_primitive(node)
-    node
-  end
+  def visit_integer_primitive(node); node; end
+  def visit_float_primitive(node); node; end
+  def visit_boolean_primitive(node); node; end
+  def visit_string_primitive(node); node; end
+  def visit_null_primitive(node); node; end
 
   # --- Arithmetic Operators ---
   def visit_add(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-
-    if [left, right].all? { |n| n.is_a?(IntegerPrimitive) }
-      IntegerPrimitive.new(left.value + right.value)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+      raise "Type error"
+    end
+    if [l,r].all?{|n| n.is_a?(IntegerPrimitive)}
+      IntegerPrimitive.new(l.value + r.value)
     else
-      # Promote to float if either operand is float
-      left_val = left.value.to_f
-      right_val = right.value.to_f
-      FloatPrimitive.new(left_val + right_val)
+      FloatPrimitive.new(l.value.to_f + r.value.to_f)
     end
   end
 
   def visit_subtract(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    if [left, right].all? { |n| n.is_a?(IntegerPrimitive) }
-      IntegerPrimitive.new(left.value - right.value)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+      raise "Type error"
+    end
+    if [l,r].all?{|n| n.is_a?(IntegerPrimitive)}
+      IntegerPrimitive.new(l.value - r.value)
     else
-      FloatPrimitive.new(left.value.to_f - right.value.to_f)
+      FloatPrimitive.new(l.value.to_f - r.value.to_f)
     end
   end
 
   def visit_multiply(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    if [left, right].all? { |n| n.is_a?(IntegerPrimitive) }
-      IntegerPrimitive.new(left.value * right.value)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+      raise "Type error"
+    end
+    if [l,r].all?{|n| n.is_a?(IntegerPrimitive)}
+      IntegerPrimitive.new(l.value * r.value)
     else
-      FloatPrimitive.new(left.value.to_f * right.value.to_f)
+      FloatPrimitive.new(l.value.to_f * r.value.to_f)
     end
   end
 
   def visit_divide(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    # Always float division
-    FloatPrimitive.new(left.value.to_f / right.value.to_f)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    unless (l.is_a?(IntegerPrimitive) || l.is_a?(FloatPrimitive) && (r.is_a?(IntegerPrimative) || r.is_a?(FloatPrimitive)))
+      raise "Type error"
+    end
+    FloatPrimitive.new(l.value.to_f / r.value.to_f)
   end
 
   def visit_negation(node)
-    operand = node.operand.accept(self)
-    if operand.is_a?(IntegerPrimitive)
-      IntegerPrimitive.new(-operand.value)
-    elsif operand.is_a?(FloatPrimitive)
-      FloatPrimitive.new(-operand.value)
+    op = node.operand.accept(self)
+    if op.is_a?(IntegerPrimitive)
+      IntegerPrimitive.new(-op.value)
+    elsif op.is_a?(FloatPrimitive)
+      FloatPrimitive.new(-op.value)
     else
       raise "Negation only supports numeric operands"
     end
@@ -214,64 +209,270 @@ end
 # -------------------
 class TranslaterVisitor
   # --- Primitives ---
-  def visit_integer_primitive(node)
-    node.value.to_s
-  end
-
-  def visit_float_primitive(node)
-    node.value.to_s
-  end
-
-  def visit_boolean_primitive(node)
-    node.value.to_s
-  end
-
-  def visit_string_primitive(node)
-    "\"#{node.value}\""
-  end
-
-  def visit_null_primitive(node)
-    "null"
-  end
+  def visit_integer_primitive(node); node.value.to_s; end
+  def visit_float_primitive(node); node.value.to_s; end
+  def visit_boolean_primitive(node); node.value.to_s; end
+  def visit_string_primitive(node); "\"#{node.value}\""; end
+  def visit_null_primitive(node); "null"; end
 
   # --- Arithmetic Operators ---
   def visit_add(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    "(#{left} + #{right})"
+    "(#{node.left.accept(self)} + #{node.right.accept(self)})"
   end
 
   def visit_subtract(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    "(#{left} - #{right})"
+    "(#{node.left.accept(self)} - #{node.right.accept(self)})"
   end
 
   def visit_multiply(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    "(#{left} * #{right})"
+    "(#{node.left.accept(self)} * #{node.right.accept(self)})"
   end
 
   def visit_divide(node)
-    left = node.left.accept(self)
-    right = node.right.accept(self)
-    "(#{left} / #{right})"
+    "(#{node.left.accept(self)} / #{node.right.accept(self)})"
   end
 
   def visit_negation(node)
-    operand = node.operand.accept(self)
-    "(-#{operand})"
+    "(-#{node.operand.accept(self)})"
   end
 end
 
 # -------------------
-# Example Usage
 # -------------------
-tree = Add.new(
-  IntegerPrimitive.new(3),
-  Multiply.new(IntegerPrimitive.new(2), IntegerPrimitive.new(5))
-)
+# Extensions: Variables, Assignment, Program, Print
+# -------------------
+# -------------------
 
-translator = TranslaterVisitor.new
-puts tree.accept(translator)  # => (3 + (2 * 5))
+class Var < Node
+  attr_reader :name
+  def initialize(name); @name = name; end
+  def accept(visitor); visitor.visit_var(self); end
+end
+
+class Assign < Node
+  attr_reader :name, :value
+  def initialize(name, value); @name = name; @value = value; end
+  def accept(visitor); visitor.visit_assign(self); end
+end
+
+class Print < Node
+  attr_reader :value
+  def initialize(value); @value = value; end
+  def accept(visitor); visitor.visit_print(self); end
+end
+
+class Program < Node
+  attr_reader :statements
+  def initialize(statements); @statements = statements; end
+  def accept(visitor); visitor.visit_program(self); end
+end
+
+# -------------------
+# Extensions: Bitwise, Modulo, Comparison, Logical, Casting
+# -------------------
+
+class Modulo < BinaryOperator; def accept(visitor); visitor.visit_modulo(self); end; end
+class ShiftLeft < BinaryOperator; def accept(visitor); visitor.visit_shift_left(self); end; end
+class BitAnd < BinaryOperator; def accept(visitor); visitor.visit_bit_and(self); end; end
+class BitOr < BinaryOperator; def accept(visitor); visitor.visit_bit_or(self); end; end
+class BitNot < UnaryOperator; def accept(visitor); visitor.visit_bit_not(self); end; end
+
+class Equals < BinaryOperator; def accept(visitor); visitor.visit_equals(self); end; end
+class LessEqual < BinaryOperator; def accept(visitor); visitor.visit_less_equal(self); end; end
+class GreaterThan < BinaryOperator; def accept(visitor); visitor.visit_greater_than(self); end; end
+class GreaterEqual < BinaryOperator; def accept(visitor); visitor.visit_greater_equal(self); end; end
+
+class Not < UnaryOperator; def accept(visitor); visitor.visit_not(self); end; end
+class And < BinaryOperator; def accept(visitor); visitor.visit_and(self); end; end
+
+class Cast < UnaryOperator
+  attr_reader :target_type
+  def initialize(target_type, operand)
+    super(operand)
+    @target_type = target_type
+  end
+  def accept(visitor); visitor.visit_cast(self); end
+end
+
+# -------------------
+# Extend EvaluatorVisitor for all new nodes
+# -------------------
+class EvaluatorVisitor
+  # Variables
+  def visit_var(node); @runtime.get_var(node.name); end
+  def visit_assign(node)
+    val = node.value.accept(self)
+    @runtime.set_var(node.name, val)
+    val
+  end
+
+  # Program / Print
+  def visit_print(node)
+    val = node.value.accept(self)
+    puts val.value
+    val
+  end
+
+  def visit_program(node)
+    last = NullPrimitive.new
+    node.statements.each { |stmt| last = stmt.accept(self) }
+    last
+  end
+
+  # Modulo
+  def visit_modulo(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    IntegerPrimitive.new(l.value % r.value)
+  end
+
+  # Bitwise
+  def visit_bit_and(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    IntegerPrimitive.new(l.value & r.value)
+  end
+
+  def visit_bit_or(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    IntegerPrimitive.new(l.value | r.value)
+  end
+
+  def visit_bit_not(node)
+    op = node.operand.accept(self)
+    IntegerPrimitive.new(~op.value)
+  end
+
+  def visit_shift_left(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    IntegerPrimitive.new(l.value << r.value)
+  end
+
+  # Comparison
+  def visit_equals(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    BooleanPrimitive.new(l.value == r.value)
+  end
+
+  def visit_less_equal(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    BooleanPrimitive.new(l.value <= r.value)
+  end
+
+  def visit_greater_than(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    BooleanPrimitive.new(l.value > r.value)
+  end
+
+  def visit_greater_equal(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    BooleanPrimitive.new(l.value >= r.value)
+  end
+
+  # Logical
+  def visit_not(node)
+    op = node.operand.accept(self)
+    BooleanPrimitive.new(!op.value)
+  end
+
+  def visit_and(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    BooleanPrimitive.new(l.value && r.value)
+  end
+
+  # Casting
+  def visit_cast(node)
+    op = node.operand.accept(self)
+    case node.target_type
+    when FloatPrimitive
+      FloatPrimitive.new(op.value.to_f)
+    when IntegerPrimitive
+      IntegerPrimitive.new(op.value.to_i)
+    else
+      raise "Unknown cast type"
+    end
+  end
+end
+
+# -------------------
+# Extend TranslaterVisitor for all new nodes
+# -------------------
+class TranslaterVisitor
+  # Variables
+  def visit_var(node)
+    node.name
+  end
+
+  def visit_assign(node)
+    "(#{node.name} = #{node.value.accept(self)})"
+  end
+
+  # Program / Print
+  def visit_print(node)
+    "(print(#{node.value.accept(self)}))"
+  end
+
+  def visit_program(node)
+    node.statements.map { |s| s.accept(self) }.join("; ")
+  end
+
+  # Modulo
+  def visit_modulo(node)
+    "(#{node.left.accept(self)} % #{node.right.accept(self)})"
+  end
+
+  # Bitwise
+  def visit_bit_and(node)
+    "(#{node.left.accept(self)} & #{node.right.accept(self)})"
+  end
+
+  def visit_bit_or(node)
+    "(#{node.left.accept(self)} | #{node.right.accept(self)})"
+  end
+
+  def visit_bit_not(node)
+    "(~#{node.operand.accept(self)})"
+  end
+
+  def visit_shift_left(node)
+    "(#{node.left.accept(self)} << #{node.right.accept(self)})"
+  end
+
+  # Comparison
+  def visit_equals(node)
+    "(#{node.left.accept(self)} == #{node.right.accept(self)})"
+  end
+
+  def visit_less_equal(node)
+    "(#{node.left.accept(self)} <= #{node.right.accept(self)})"
+  end
+
+  def visit_greater_than(node)
+    "(#{node.left.accept(self)} > #{node.right.accept(self)})"
+  end
+
+  def visit_greater_equal(node)
+    "(#{node.left.accept(self)} >= #{node.right.accept(self)})"
+  end
+
+  # Logical
+  def visit_not(node)
+    "(!#{node.operand.accept(self)})"
+  end
+
+  def visit_and(node)
+    "(#{node.left.accept(self)} && #{node.right.accept(self)})"
+  end
+
+  # Casting
+  def visit_cast(node)
+    "(float(#{node.operand.accept(self)}))"
+  end
+end
