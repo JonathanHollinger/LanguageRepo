@@ -1,4 +1,5 @@
-require_relative "../visitor"
+require "../visitor/nodes"
+
 
 # -------------------
 # Simple assert helper
@@ -12,7 +13,7 @@ end
 # -------------------
 runtime = Runtime.new
 evaluator = EvaluatorVisitor.new(runtime)
-translator = TranslaterVisitor.new
+translator = TranslatorVisitor.new   # fixed name
 
 # -------------------
 # 1. Expression Tests
@@ -62,7 +63,7 @@ expr5 = Not.new(GreaterThan.new(FloatPrimitive.new(3.3), FloatPrimitive.new(3.2)
 result5 = expr5.accept(evaluator)
 translation5 = expr5.accept(translator)
 assert("expr5 value") { result5.value == false }
-assert("expr5 translation") { translation5 == "(!(3.3 > 3.2))" }
+assert("expr5 translation") { translation5 == "(not (3.3 > 3.2))" }  # Python
 
 # --(6 * 8)
 expr6 = Negation.new(Negation.new(Multiply.new(IntegerPrimitive.new(6), IntegerPrimitive.new(8))))
@@ -78,63 +79,83 @@ translation7 = expr7.accept(translator)
 assert("expr7 value") { result7.value == -1 }
 assert("expr7 translation") { translation7 == "((~5) | (~8))" }
 
-Float(7) / 2
+# Float(7) / 2
 expr8 = Divide.new(Cast.new(FloatPrimitive, IntegerPrimitive.new(7)), IntegerPrimitive.new(2))
 result8 = expr8.accept(evaluator)
 translation8 = expr8.accept(translator)
 assert("expr8 value") { result8.value == 3.5 }
-assert("expr8 translation") { translation8 == "((float(7)) / 2)" }
+assert("expr8 translation") { translation8 == "(float(7) / 2)" }
 
 # n = 9 & 3
 expr9 = Assign.new("n", BitAnd.new(IntegerPrimitive.new(9), IntegerPrimitive.new(3)))
 result9 = expr9.accept(evaluator)
 translation9 = expr9.accept(translator)
 assert("expr9 value") { result9.value == 1 }
-assert("expr9 translation") { translation9 == "(n = (9 & 3))" }
+assert("expr9 translation") { translation9 == "n = (9 & 3)" }
 
 # -------------------
 # 2. Multi-statement Programs
 # -------------------
 
-# x = 17; print x
 prog1 = Program.new([
   Assign.new("x", IntegerPrimitive.new(17)),
   Print.new(Var.new("x"))
 ])
+
 prog1_result = prog1.accept(evaluator)
 prog1_translation = prog1.accept(translator)
-assert("prog1 last value") { prog1_result.value == 17 }
-assert("prog1 translation") { prog1_translation == "(x = 17); (print(x))" }
 
-# count = 6 << 1; delta = 3; count = count + delta; print count
+assert("prog1 last value") { prog1_result.value == 17 }
+assert("prog1 translation") do
+  prog1_translation == "x = 17\nprint(x)"
+end
+
 prog2 = Program.new([
   Assign.new("count", ShiftLeft.new(IntegerPrimitive.new(6), IntegerPrimitive.new(1))),
   Assign.new("delta", IntegerPrimitive.new(3)),
   Assign.new("count", Add.new(Var.new("count"), Var.new("delta"))),
   Print.new(Var.new("count"))
 ])
+
 prog2_result = prog2.accept(evaluator)
 prog2_translation = prog2.accept(translator)
-assert("prog2 last value") { prog2_result.value == 15 }
-assert("prog2 translation") { prog2_translation == "(count = (6 << 1)); (delta = 3); (count = (count + delta)); (print(count))" }
 
-# n = 18; print n <= 18; print 13 <= n && n <= 16; print -(n ** 2)
+assert("prog2 last value") { prog2_result.value == 15 }
+assert("prog2 translation") do
+  prog2_translation ==
+    "count = (6 << 1)\n" \
+    "delta = 3\n" \
+    "count = (count + delta)\n" \
+    "print(count)"
+end
+
 prog3 = Program.new([
   Assign.new("n", IntegerPrimitive.new(18)),
   Print.new(LessEqual.new(Var.new("n"), IntegerPrimitive.new(18))),
-  Print.new(And.new(LessEqual.new(IntegerPrimitive.new(13), Var.new("n")), LessEqual.new(Var.new("n"), IntegerPrimitive.new(16)))),
+  Print.new(And.new(
+    LessEqual.new(IntegerPrimitive.new(13), Var.new("n")),
+    LessEqual.new(Var.new("n"), IntegerPrimitive.new(16))
+  )),
   Print.new(Negation.new(Multiply.new(Var.new("n"), Var.new("n"))))
 ])
+
 prog3_result = prog3.accept(evaluator)
 prog3_translation = prog3.accept(translator)
+
 assert("prog3 last value") { prog3_result.value == -324 }
+
 assert("prog3 translation") do
-  prog3_translation == "(n = 18); (print((n <= 18))); (print(((13 <= n) && (n <= 16)))); (print((-(n * n))))"
+  prog3_translation ==
+    "n = 18\n" \
+    "print((n <= 18))\n" \
+    "print(((13 <= n) and (n <= 16)))\n" \
+    "print((-(n * n)))"
 end
 
 # -------------------
 # 3. Typecheck Failures
 # -------------------
+
 type_errors = []
 
 begin
@@ -155,19 +176,18 @@ rescue
   type_errors << '"fooo" / 3'
 end
 
-# Build AST
-ast = Cast.new(
-  IntegerPrimitive,                 # target type
-  FloatPrimitive.new(3.7)           # expression being cast
-)
+assert("type errors detected") do
+  type_errors.sort == ['"fooo" / 3', '7.5 << 2', 'true >= 10'].sort
+end
 
+# -------------------
+# Short-circuit Test
+# -------------------
 
-r = ast.accept(evaluator)
+ast = And.new(BooleanPrimitive.new(false), BooleanPrimitive.new("beanse"))
 
-puts r.class        # => IntegerPrimitive
-puts r.value        # => 3
-
-p ['"fooo" / 3', '7.5 << 2', 'true >= 10'].sort 
-assert("type errors detected") { type_errors.sort == ['"fooo" / 3', '7.5 << 2', 'true >= 10'].sort }
+assert("Short circuiting works") do
+  ast.accept(evaluator).value == false
+end
 
 puts "All tests passed ✅"
