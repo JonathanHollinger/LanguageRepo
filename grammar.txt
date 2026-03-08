@@ -1,31 +1,45 @@
-program      ::= assignment
+program      = assignment
 
-assignment   ::= IDENT "=" assignment
-               | or_expr
+assignment   = IDENT "=" assignment
+             | orExpr
 
-or_expr      ::= and_expr ("|" and_expr)*
+orExpr       = orExpr "|" andExpr
+             | andExpr
 
-and_expr     ::= equality ("&&" equality)*
+andExpr      = andExpr "&&" equality
+             | equality
 
-equality     ::= comparison ("==" comparison)*
+equality     = equality "==" comparison
+             | comparison
 
-comparison   ::= shift (("<=" | ">=" | ">") shift)*
+comparison   = comparison "<=" shift
+             | comparison ">=" shift
+             | comparison ">" shift
+             | shift
 
-shift        ::= term ("<<" term)*
+shift        = shift "<<" term
+             | term
 
-term         ::= factor (("+" | "-") factor)*
+term         = term "+" factor
+             | term "-" factor
+             | factor
 
-factor       ::= unary (("*" | "/" | "%" | "&") unary)*
+factor       = factor "*" unary
+             | factor "/" unary
+             | factor "%" unary
+             | factor "&" unary
+             | unary
 
-unary        ::= ("-" | "!" | "~") unary
-               | primary
+unary        = "-" unary
+             | "!" unary
+             | "~" unary
+             | primary
 
-primary      ::= INTEGER
-               | FLOAT
-               | STRING
-               | "true"
-               | "false"
-               | "null"
-               | IDENT
-               | "print" "(" assignment ")"
-               | "(" assignment ")"
+primary      = INTEGER
+             | FLOAT
+             | STRING
+             | BOOL
+             | null
+             | IDENT
+             | "print" "(" assignment ")"
+             | "(" assignment ")"
