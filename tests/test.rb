@@ -1,10 +1,11 @@
 require "../visitor/nodes"
+require "../parser"
 
+parser = Parser.new("3 + 4")
+ast = parser.parse
 
-ast = Print.new(Modulo.new(Multiply.new(IntegerPrimitive.new(2), FloatPrimitive.new(5.5)), IntegerPrimitive.new(2)))
 runtime = Runtime.new
-evaluator = EvaluatorVisitor.new(runtime)
-translator = TranslaterVisitor.new
+eval = EvaluatorVisitor.new(runtime)
 
-p ast.accept(translator)
-ast.accept(evaluator)
+result = ast.accept(eval)
+puts result.value
