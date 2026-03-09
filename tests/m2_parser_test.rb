@@ -95,9 +95,9 @@ runner.run_program("Logic", [
 
   "print(!!!!false)",
 
-  "print(true | !false)",
+  "print(true or !false)",
 
-  "print((5 > 3) && !(2 > 8))"
+  "print((5 > 3) and !(2 > 8))"
 
 ])
 
@@ -144,7 +144,9 @@ runner.expect_error("Malformed Programs", [
 runner.run_program("Less than", [
   "x = 5",
 
-  "print(x < 3)"
+  "print(x < 3)",
+
+  "print(x < 7)"
 ])
 
 
