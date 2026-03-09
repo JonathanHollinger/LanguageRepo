@@ -352,6 +352,7 @@ class BitNot < UnaryOperator; def accept(visitor); visitor.visit_bit_not(self); 
 
 class Equals < BinaryOperator; def accept(visitor); visitor.visit_equals(self); end; end
 class LessEqual < BinaryOperator; def accept(visitor); visitor.visit_less_equal(self); end; end
+class LessThan < BinaryOperator; def accept(visitor); visitor.visit_less(self); end; end
 class GreaterThan < BinaryOperator; def accept(visitor); visitor.visit_greater_than(self); end; end
 class GreaterEqual < BinaryOperator; def accept(visitor); visitor.visit_greater_equal(self); end; end
 
@@ -428,6 +429,12 @@ class EvaluatorVisitor
     l = node.left.accept(self)
     r = node.right.accept(self)
     BooleanPrimitive.new(l.value == r.value)
+  end
+
+  def visit_less(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+    BooleanPrimitive.new(l.value < r.value)
   end
 
   def visit_less_equal(node)

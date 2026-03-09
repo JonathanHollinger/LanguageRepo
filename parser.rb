@@ -55,6 +55,7 @@ class Parser
     end
   end
 
+  #debug tool, may find use later
   def check(*types)
     current && types.include?(current.type)
   end

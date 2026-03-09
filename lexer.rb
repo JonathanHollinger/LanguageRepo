@@ -49,6 +49,7 @@ class Lexer
 
   def tokenize
     until @input.empty?
+      #removes whitespace
       if @input =~ /\A\s+/
         @input = $'
         next
@@ -58,6 +59,7 @@ class Lexer
 
       TOKEN_REGEX.each do |type, regex|
         if @input =~ /\A#{regex}/
+          #extract value, input goes to the point after the extracted value
           value = $&
           @input = $'
 

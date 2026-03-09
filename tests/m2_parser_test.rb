@@ -141,5 +141,11 @@ runner.expect_error("Malformed Programs", [
 
 ])
 
+runner.run_program("Less than", [
+  "x = 5",
+
+  "print(x < 3)"
+])
+
 
 puts "\nAll interpreter tests finished."
