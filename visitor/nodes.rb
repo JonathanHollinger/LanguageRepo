@@ -358,6 +358,7 @@ class GreaterEqual < BinaryOperator; def accept(visitor); visitor.visit_greater_
 
 class Not < UnaryOperator; def accept(visitor); visitor.visit_not(self); end; end
 class And < BinaryOperator; def accept(visitor); visitor.visit_and(self); end; end
+class Or < BinaryOperator; def accept(visitor); visitor.visit_or(self); end; end
 
 class Cast < UnaryOperator
   attr_reader :target_type

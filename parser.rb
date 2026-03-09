@@ -96,7 +96,7 @@ class Parser
 
   def parse_or
     parse_binary(:parse_and, {
-      BITOR: BitOr
+      OR: Or
     })
   end
 

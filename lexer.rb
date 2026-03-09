@@ -22,7 +22,9 @@ class Lexer
     [:LE,      /<=/],
     [:GE,      />=/],
     [:EQ,      /==/],
-    [:AND,     /&&/],
+    #Inconsistency with and
+    [:AND,     /and/],
+    [:OR,      /or/],
     [:SHIFT,   /<</],
     [:PLUS,    /\+/],
     [:MINUS,   /-/],

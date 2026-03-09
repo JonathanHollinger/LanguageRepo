@@ -3,10 +3,10 @@ program      = assignment
 assignment   = IDENT "=" assignment
              | orExpr
 
-orExpr       = orExpr "|" andExpr
+orExpr       = orExpr "or" andExpr
              | andExpr
 
-andExpr      = andExpr "&&" equality
+andExpr      = andExpr "and" equality
              | equality
 
 equality     = equality "==" comparison
@@ -15,6 +15,7 @@ equality     = equality "==" comparison
 comparison   = comparison "<=" shift
              | comparison ">=" shift
              | comparison ">" shift
+             | comparison "<" shift
              | shift
 
 shift        = shift "<<" term
