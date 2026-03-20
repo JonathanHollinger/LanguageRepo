@@ -43,10 +43,14 @@ class TestRunner
   def expect_error(title, lines)
     puts "\n===== #{title} ====="
 
+    # fresh runtime for this test
+    runtime = Runtime.new
+    evaluator = EvaluatorVisitor.new(runtime)
+
     lines.each do |line|
       begin
         ast = Parser.new(line).parse
-        ast.accept(@evaluator)
+        ast.accept(evaluator)  # <-- uses fresh runtime
 
         puts "Expected error but program executed: #{line}"
 
@@ -95,7 +99,7 @@ runner.run_program("Logic", [
 
   "print(!!!!false)",
 
-  "print(true or !false)",
+  "print(false or !false)",
 
   "print((5 > 3) and !(2 > 8))"
 
@@ -147,6 +151,71 @@ runner.run_program("Less than", [
   "print(x < 3)",
 
   "print(x < 7)"
+])
+
+# =====================================================
+# Exponentiation
+# =====================================================
+
+runner.run_program("Exponentiation", [
+
+  # basic
+  "print(2 ^ 3)",              # 8
+
+  # right associativity
+  "print(2 ^ 3 ^ 2)",          # 512
+
+  # parentheses override
+  "print((2 ^ 3) ^ 2)",        # 64
+
+  # precedence over multiplication
+  "print(2 * 3 ^ 2)",          # 18
+
+  # precedence over addition
+  "print(2 + 3 ^ 2)",          # 11
+
+  # unary interaction (math/Python style)
+  "print(-2 ^ 2)",             # -4
+
+  # forced grouping
+  "print((-2) ^ 2)",           # 4
+
+  # chaining
+  "print(2 ^ 2 ^ 3)",          # 256
+
+])
+
+# =====================================================
+# Casting
+# =====================================================
+
+runner.run_program("Casting", [
+
+  # basic casts
+  "print(int(3.7))",           # 3
+  "print(double(5))",          # 5.0
+
+  # nested casts
+  "print(int(double(5)))",     # 5
+
+  # cast + arithmetic
+  "print(int(3.7) + 2)",       # 5
+
+  # cast + exponentiation
+  "print(int(2.5) ^ 2)",       # 4
+
+  # exponent inside cast
+  "print(int(2.5 ^ 2))",       # 6 (since 2.5^2 = 6.25 → int = 6)
+
+  # precedence check
+  "print(int(2.5) ^ 2 + 1)",   # 5
+
+  # unary + cast
+  "print(-int(3.7))",          # -3
+
+  # combined
+  "print(-(int(2.5) ^ 2))",    # -4
+
 ])
 
 

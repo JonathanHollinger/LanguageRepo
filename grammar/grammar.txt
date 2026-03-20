@@ -3,10 +3,10 @@ program      = assignment
 assignment   = IDENT "=" assignment
              | orExpr
 
-orExpr       = orExpr "or" andExpr
+orExpr       = "or" andExpr
              | andExpr
 
-andExpr      = andExpr "and" equality
+andExpr      = "and" equality
              | equality
 
 equality     = equality "==" comparison
@@ -34,6 +34,13 @@ factor       = factor "*" unary
 unary        = "-" unary
              | "!" unary
              | "~" unary
+             | exp
+
+exp          = cast "^" exp
+             | cast
+
+cast         = "int(" cast ")"
+             | "double(" cast ")"
              | primary
 
 primary      = INTEGER

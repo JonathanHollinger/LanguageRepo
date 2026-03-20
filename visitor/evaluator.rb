@@ -118,6 +118,21 @@ class EvaluatorVisitor
     IntegerPrimitive.new(l.value % r.value)
   end
 
+  def visit_exponent(node)
+    l = node.left.accept(self)
+    r = node.right.accept(self)
+
+    ensure_numeric!(l,r)
+
+    result = l.value ** r.value
+
+    if result.is_a?(Integer)
+      IntegerPrimitive.new(result)
+    else
+      FloatPrimitive.new(result)
+    end
+  end
+
   # -------------------
   # Bitwise
   # -------------------

@@ -15,6 +15,7 @@ class TranslatorVisitor
   def visit_multiply(n); binary(n, "*"); end
   def visit_divide(n); binary(n, "/"); end
   def visit_modulo(n); binary(n, "%"); end
+  def visit_exponent(n); binary(n, "^"); end
   def visit_shift_left(n); binary(n, "<<"); end
   def visit_bit_and(n); binary(n, "&"); end
   def visit_bit_or(n); binary(n, "|"); end

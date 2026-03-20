@@ -107,6 +107,12 @@ class Divide < BinaryOperator
   end
 end
 
+class Exponent < BinaryOperator
+  def accept(visitor)
+    visitor.visit_exponent(self)
+  end
+end
+
 class Negation < UnaryOperator
   def accept(visitor)
     visitor.visit_negation(self)

@@ -13,6 +13,13 @@ class Parser
     BITNOT: BitNot
   }
 
+  CAST_TYPES = {
+  "int" => IntegerPrimitive,
+  "double" => FloatPrimitive,
+  "bool" => BooleanPrimitive,
+  "string" => StringPrimitive
+}
+
   def initialize(input)
     lexer = Lexer.new(input)
     @tokens = lexer.tokens
@@ -22,7 +29,7 @@ class Parser
   def parse
     expr = parse_assignment
     if current
-      raise ParseError, "Unexpected token '#{current.value}'"
+      raise ParseError, "Unexpected token '#{token.value}' at #{token.start_pos}-#{token.end_pos}"
     end
     expr
   end
@@ -157,6 +164,38 @@ class Parser
       return UNARY_OPERATORS[op].new(parse_unary)
     end
 
+    parse_power
+  end
+
+  def parse_power
+    left = parse_cast   
+
+    if current && current.type == :EXP
+      eat(:EXP)
+      right = parse_power
+      return Exponent.new(left, right)
+    end
+
+    left
+  end
+
+  def parse_cast
+    # Lookahead: IDENT "("
+    if current && current.type == :IDENT &&
+      CAST_TYPES.key?(current.value) &&
+      @tokens[@pos + 1]&.type == :LPAREN
+
+      type_name = current.value
+      eat(:IDENT)
+      eat(:LPAREN)
+
+      expr = parse_assignment
+
+      eat(:RPAREN)
+
+      return Cast.new(CAST_TYPES[type_name], expr)
+    end
+
     parse_primary
   end
 
@@ -209,7 +248,7 @@ class Parser
       expr
 
     else
-      raise ParseError, "Unexpected token '#{tok.value}'"
+      raise ParseError, "Unexpected token '#{token.value}' at #{token.start_pos}-#{token.end_pos}"
     end
   end
 

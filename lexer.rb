@@ -1,7 +1,7 @@
 # ---------------------------
 # Token
 # ---------------------------
-Token = Struct.new(:type, :value)
+Token = Struct.new(:type, :value, :start_pos, :end_pos)
 
 # ---------------------------
 # Lexer
@@ -14,7 +14,6 @@ class Lexer
     "null"  => :NULL
   }
 
-  #AI Geneerated REGEX table
   TOKEN_REGEX = [
     [:FLOAT,   /\d+\.\d+/],
     [:INTEGER, /\d+/],
@@ -22,7 +21,6 @@ class Lexer
     [:LE,      /<=/],
     [:GE,      />=/],
     [:EQ,      /==/],
-    #Inconsistency with and
     [:AND,     /and/],
     [:OR,      /or/],
     [:SHIFT,   /<</],
@@ -31,6 +29,7 @@ class Lexer
     [:MUL,     /\*/],
     [:DIV,     /\//],
     [:MOD,     /%/],
+    [:EXP,     /\^/],
     [:LT,      /</],
     [:GT,      />/],
     [:ASSIGN,  /=/],
@@ -44,39 +43,40 @@ class Lexer
   ]
 
   def initialize(input)
-    @input = input.strip
+    @input = input
     @tokens = []
+    @pos = 0
     tokenize
   end
 
   def tokenize
-    until @input.empty?
-      #removes whitespace
-      if @input =~ /\A\s+/
-        @input = $'
+    until @pos >= @input.size
+      # skip whitespace
+      if @input[@pos..] =~ /\A\s+/
+        @pos += $&.size
         next
       end
 
       matched = false
 
       TOKEN_REGEX.each do |type, regex|
-        if @input =~ /\A#{regex}/
-          #extract value, input goes to the point after the extracted value
+        if @input[@pos..] =~ /\A#{regex}/
           value = $&
-          @input = $'
+          start_pos = @pos
+          end_pos = start_pos + value.size
+          @pos = end_pos  # move lexer position
 
-          if type == :IDENT && KEYWORDS[value]
-            @tokens << Token.new(KEYWORDS[value], value)
-          else
-            @tokens << Token.new(type, value)
-          end
+          token_type = (type == :IDENT && KEYWORDS[value]) ? KEYWORDS[value] : type
+          @tokens << Token.new(token_type, value, start_pos, end_pos)
 
           matched = true
           break
         end
       end
 
-      raise ParseError, "Unexpected token near: #{@input[0..10]}" unless matched
+      unless matched
+        raise ParseError, "Unexpected token near: #{@input[@pos, 10]}"
+      end
     end
   end
 

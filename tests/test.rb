@@ -1,11 +1,6 @@
 require "../visitor/nodes"
 require "../parser"
-
-parser = Parser.new("3 + 4")
-ast = parser.parse
-
-runtime = Runtime.new
-eval = EvaluatorVisitor.new(runtime)
-
-result = ast.accept(eval)
-puts result.value
+lexer = Lexer.new("x = 2 ^ int(3.7)")
+lexer.tokens.each do |t|
+  p [t.type, t.value, t.start_pos, t.end_pos]
+end
