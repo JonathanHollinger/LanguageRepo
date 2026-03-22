@@ -50,16 +50,16 @@ class TestRunner
         ast = Parser.new(line).parse
         ast.accept(evaluator)
 
-        puts "❌ Expected error but program executed:"
+        puts "  Expected error but program executed:"
         puts "   #{line}"
 
       rescue ParseError => e
-        puts "✔ Parse error:"
+        puts "  Parse error:"
         puts "   #{line}"
         puts "   -> #{e.message}"
 
       rescue => e
-        puts "✔ Runtime error:"
+        puts "  Runtime error:"
         puts "   #{line}"
         puts "   -> #{e.message}"
       end
