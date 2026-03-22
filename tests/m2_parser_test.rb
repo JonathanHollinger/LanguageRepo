@@ -39,24 +39,29 @@ class TestRunner
     end
   end
 
-
   def expect_error(title, lines)
     puts "\n===== #{title} ====="
 
-    # fresh runtime for this test
     runtime = Runtime.new
     evaluator = EvaluatorVisitor.new(runtime)
 
     lines.each do |line|
       begin
         ast = Parser.new(line).parse
-        ast.accept(evaluator)  # <-- uses fresh runtime
+        ast.accept(evaluator)
 
-        puts "Expected error but program executed: #{line}"
+        puts "❌ Expected error but program executed:"
+        puts "   #{line}"
+
+      rescue ParseError => e
+        puts "✔ Parse error:"
+        puts "   #{line}"
+        puts "   -> #{e.message}"
 
       rescue => e
-        puts "✔ Error detected: #{line}"
-        puts "  -> #{e.message}"
+        puts "✔ Runtime error:"
+        puts "   #{line}"
+        puts "   -> #{e.message}"
       end
     end
   end

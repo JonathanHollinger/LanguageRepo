@@ -14,11 +14,11 @@ class Parser
   }
 
   CAST_TYPES = {
-  "int" => IntegerPrimitive,
-  "double" => FloatPrimitive,
-  "bool" => BooleanPrimitive,
-  "string" => StringPrimitive
-}
+    "int" => IntegerPrimitive,
+    "double" => FloatPrimitive,
+    "bool" => BooleanPrimitive,
+    "string" => StringPrimitive
+  }
 
   def initialize(input)
     lexer = Lexer.new(input)
@@ -28,10 +28,20 @@ class Parser
 
   def parse
     expr = parse_assignment
-    if current
-      raise ParseError, "Unexpected token '#{token.value}' at #{token.start_pos}-#{token.end_pos}"
-    end
+    error("Unexpected token") if current
     expr
+  end
+
+  # ---------------------------
+  # Error handling
+  # ---------------------------
+
+  def error(message, tok = current)
+    if tok
+      raise ParseError, "#{message} at '#{tok.value}' (#{tok.start_pos}-#{tok.end_pos})"
+    else
+      raise ParseError, "#{message} at end of input"
+    end
   end
 
   # ---------------------------
@@ -48,7 +58,7 @@ class Parser
       @pos += 1
       tok
     else
-      raise ParseError, "Expected #{type}, got #{current&.type}"
+      error("Expected #{type}, got #{current&.type}")
     end
   end
 
@@ -62,7 +72,6 @@ class Parser
     end
   end
 
-  #debug tool, may find use later
   def check(*types)
     current && types.include?(current.type)
   end
@@ -71,6 +80,7 @@ class Parser
     left = send(subrule)
 
     while current && operators.key?(current.type)
+      op_token = current
       op = current.type
       eat(op)
       right = send(subrule)
@@ -90,7 +100,7 @@ class Parser
 
     if match(:ASSIGN)
       unless expr.is_a?(Var)
-        raise ParseError, "Left side of assignment must be variable"
+        error("Left side of assignment must be a variable")
       end
 
       value = parse_assignment
@@ -100,13 +110,11 @@ class Parser
     expr
   end
 
-
   def parse_or
     parse_binary(:parse_and, {
       OR: Or
     })
   end
-
 
   def parse_and
     parse_binary(:parse_equality, {
@@ -114,13 +122,11 @@ class Parser
     })
   end
 
-
   def parse_equality
     parse_binary(:parse_comparison, {
       EQ: Equals
     })
   end
-
 
   def parse_comparison
     parse_binary(:parse_shift, {
@@ -131,13 +137,11 @@ class Parser
     })
   end
 
-
   def parse_shift
     parse_binary(:parse_term, {
       SHIFT: ShiftLeft
     })
   end
-
 
   def parse_term
     parse_binary(:parse_factor, {
@@ -145,7 +149,6 @@ class Parser
       MINUS: Subtract
     })
   end
-
 
   def parse_factor
     parse_binary(:parse_unary, {
@@ -155,7 +158,6 @@ class Parser
       BITAND: BitAnd
     })
   end
-
 
   def parse_unary
     if current && UNARY_OPERATORS[current.type]
@@ -168,7 +170,7 @@ class Parser
   end
 
   def parse_power
-    left = parse_cast   
+    left = parse_cast
 
     if current && current.type == :EXP
       eat(:EXP)
@@ -180,10 +182,10 @@ class Parser
   end
 
   def parse_cast
-    # Lookahead: IDENT "("
-    if current && current.type == :IDENT &&
-      CAST_TYPES.key?(current.value) &&
-      @tokens[@pos + 1]&.type == :LPAREN
+    if current &&
+       current.type == :IDENT &&
+       CAST_TYPES.key?(current.value) &&
+       @tokens[@pos + 1]&.type == :LPAREN
 
       type_name = current.value
       eat(:IDENT)
@@ -199,10 +201,9 @@ class Parser
     parse_primary
   end
 
-
   def parse_primary
     tok = current
-    raise ParseError, "Unexpected end of input" unless tok
+    error("Unexpected end of input") unless tok
 
     case tok.type
 
@@ -248,7 +249,7 @@ class Parser
       expr
 
     else
-      raise ParseError, "Unexpected token '#{token.value}' at #{token.start_pos}-#{token.end_pos}"
+      error("Unexpected token", tok)
     end
   end
 
