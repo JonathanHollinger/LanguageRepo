@@ -27,7 +27,7 @@ class Parser
   end
 
   def parse
-    expr = parse_assignment
+    expr = parse_program
     error("Unexpected token") if current
     expr
   end
@@ -94,6 +94,33 @@ class Parser
   # ---------------------------
   # Grammar
   # ---------------------------
+
+  def parse_program
+    statements = []
+
+    while current
+      statements << parse_statement
+      match(:SEMICOLON) # optional separator
+    end
+
+    Program.new(statements)
+  end
+
+  def parse_statement
+    if check(:PRINT)
+      parse_print
+    else
+      parse_assignment
+    end
+  end
+
+  def parse_print
+    eat(:PRINT)
+    eat(:LPAREN)
+    value = parse_assignment
+    eat(:RPAREN)
+    Print.new(value)
+  end
 
   def parse_assignment
     expr = parse_or
@@ -182,25 +209,25 @@ class Parser
   end
 
   def parse_cast
-    if current &&
-       current.type == :IDENT &&
-       CAST_TYPES.key?(current.value) &&
-       @tokens[@pos + 1]&.type == :LPAREN
-
+    if current&.type == :IDENT
       type_name = current.value
-      eat(:IDENT)
-      eat(:LPAREN)
 
-      expr = parse_assignment
+      if [:int, :double, :bool, :string].include?(type_name.to_sym) &&
+        @tokens[@pos + 1]&.type == :LPAREN
 
-      eat(:RPAREN)
+        eat(:IDENT)
+        eat(:LPAREN)
 
-      return Cast.new(CAST_TYPES[type_name], expr)
+        expr = parse_assignment
+        eat(:RPAREN)
+
+        return Cast.new(type_name.to_sym, expr)
+      end
     end
 
     parse_primary
   end
-
+  
   def parse_primary
     tok = current
     error("Unexpected end of input") unless tok
@@ -234,13 +261,6 @@ class Parser
     when :IDENT
       eat(:IDENT)
       Var.new(tok.value)
-
-    when :PRINT
-      eat(:PRINT)
-      eat(:LPAREN)
-      value = parse_assignment
-      eat(:RPAREN)
-      Print.new(value)
 
     when :LPAREN
       eat(:LPAREN)

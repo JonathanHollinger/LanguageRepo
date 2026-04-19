@@ -1,13 +1,14 @@
 class Runtime
   def initialize
-    @variables = {}
+    @vars = {}
   end
 
   def set_var(name, value)
-    @variables[name] = value
+    @vars[name] = value
   end
 
   def get_var(name)
-    @variables[name] || raise("Undefined variable '#{name}'")
+    raise "Undefined variable '#{name}'" unless @vars.key?(name)
+    @vars[name]
   end
 end

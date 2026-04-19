@@ -39,6 +39,7 @@ class Lexer
     [:NOT,     /!/],
     [:LPAREN,  /\(/],
     [:RPAREN,  /\)/],
+    [:SEMICOLON, /;/],
     [:IDENT,   /[a-zA-Z_][a-zA-Z0-9_]*/]
   ]
 

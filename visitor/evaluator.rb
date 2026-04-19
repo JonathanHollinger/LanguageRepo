@@ -1,272 +1,151 @@
-class EvaluatorVisitor
+class Evaluator
   def initialize(runtime)
     @runtime = runtime
   end
 
-  # -------------------
-  # Helpers (reduce redundancy)
-  # -------------------
-
-  def numeric?(node)
-    node.is_a?(IntegerPrimitive) || node.is_a?(FloatPrimitive)
-  end
-
-  def ensure_numeric!(l, r=nil)
-    raise "Type error: expected numeric" unless numeric?(l)
-    if r
-      raise "Type error: expected numeric" unless numeric?(r)
-    end
-  end
-
-  def ensure_integer!(l, r=nil)
-    raise "Type error: expected integer" unless l.is_a?(IntegerPrimitive)
-    if r
-      raise "Type error: expected integer" unless r.is_a?(IntegerPrimitive)
-    end
-  end
-
-  def ensure_boolean!(node)
-    raise "Type error: expected boolean" unless node.is_a?(BooleanPrimitive)
-  end
-
-  def numeric_result(l, r)
-    if l.is_a?(IntegerPrimitive) && r.is_a?(IntegerPrimitive)
-      yield(:int)
-    else
-      yield(:float)
-    end
+  def visit(node)
+    node.accept(self)
   end
 
   # -------------------
   # Primitives
   # -------------------
+  def visit_integer_primitive(n) = n
+  def visit_float_primitive(n) = n
+  def visit_boolean_primitive(n) = n
+  def visit_string_primitive(n) = n
+  def visit_null_primitive(n) = n
 
-  def visit_integer_primitive(n); n; end
-  def visit_float_primitive(n); n; end
-  def visit_boolean_primitive(n); n; end
-  def visit_string_primitive(n); n; end
-  def visit_null_primitive(n); n; end
+  # -------------------
+  # Variables
+  # -------------------
+  def visit_var(n)
+    @runtime.get_var(n.name)
+  end
+
+  def visit_assign(n)
+    val = visit(n.value)
+    @runtime.set_var(n.name, val)
+    val
+  end
 
   # -------------------
   # Arithmetic
   # -------------------
-
   def visit_add(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
-
-    numeric_result(l,r) do |type|
-      if type == :int
-        IntegerPrimitive.new(l.value + r.value)
-      else
-        FloatPrimitive.new(l.value.to_f + r.value.to_f)
-      end
-    end
+    l = visit(n.left)
+    r = visit(n.right)
+    numeric(l, r) { |a,b| a + b }
   end
 
   def visit_subtract(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
-
-    numeric_result(l,r) do |type|
-      if type == :int
-        IntegerPrimitive.new(l.value - r.value)
-      else
-        FloatPrimitive.new(l.value.to_f - r.value.to_f)
-      end
-    end
+    l = visit(n.left)
+    r = visit(n.right)
+    numeric(l, r) { |a,b| a - b }
   end
 
   def visit_multiply(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
-
-    numeric_result(l,r) do |type|
-      if type == :int
-        IntegerPrimitive.new(l.value * r.value)
-      else
-        FloatPrimitive.new(l.value.to_f * r.value.to_f)
-      end
-    end
+    l = visit(n.left)
+    r = visit(n.right)
+    numeric(l, r) { |a,b| a * b }
   end
 
   def visit_divide(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
+    l = visit(n.left)
+    r = visit(n.right)
     FloatPrimitive.new(l.value.to_f / r.value.to_f)
   end
 
-  def visit_negation(n)
-    op = n.operand.accept(self)
-    ensure_numeric!(op)
-
-    if op.is_a?(IntegerPrimitive)
-      IntegerPrimitive.new(-op.value)
-    else
-      FloatPrimitive.new(-op.value)
-    end
-  end
-
-  def visit_modulo(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_integer!(l,r)
-    IntegerPrimitive.new(l.value % r.value)
-  end
-
-  def visit_exponent(node)
-    l = node.left.accept(self)
-    r = node.right.accept(self)
-
-    ensure_numeric!(l,r)
-
-    result = l.value ** r.value
-
-    if result.is_a?(Integer)
-      IntegerPrimitive.new(result)
-    else
-      FloatPrimitive.new(result)
-    end
-  end
-
-  # -------------------
-  # Bitwise
-  # -------------------
-
-  def visit_bit_and(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_integer!(l,r)
-    IntegerPrimitive.new(l.value & r.value)
-  end
-
-  def visit_bit_or(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_integer!(l,r)
-    IntegerPrimitive.new(l.value | r.value)
-  end
-
-  def visit_bit_not(n)
-    op = n.operand.accept(self)
-    ensure_integer!(op)
-    IntegerPrimitive.new(~op.value)
-  end
-
-  def visit_shift_left(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_integer!(l,r)
-    IntegerPrimitive.new(l.value << r.value)
+  def visit_exponent(n)
+    l = visit(n.left)
+    r = visit(n.right)
+    numeric(l, r) { |a,b| a ** b }
   end
 
   # -------------------
   # Comparison
   # -------------------
-
   def visit_equals(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    BooleanPrimitive.new(l.value == r.value)
+    BooleanPrimitive.new(visit(n.left).value == visit(n.right).value)
+  end
+
+  def visit_less_than(n)
+    BooleanPrimitive.new(visit(n.left).value < visit(n.right).value)
   end
 
   def visit_less_equal(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
-    BooleanPrimitive.new(l.value <= r.value)
+    BooleanPrimitive.new(visit(n.left).value <= visit(n.right).value)
   end
 
   def visit_greater_than(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
-    BooleanPrimitive.new(l.value > r.value)
+    BooleanPrimitive.new(visit(n.left).value > visit(n.right).value)
   end
 
   def visit_greater_equal(n)
-    l = n.left.accept(self)
-    r = n.right.accept(self)
-    ensure_numeric!(l,r)
-    BooleanPrimitive.new(l.value >= r.value)
+    BooleanPrimitive.new(visit(n.left).value >= visit(n.right).value)
   end
 
   # -------------------
-  # Logical (short-circuit)
+  # Logical
   # -------------------
-
-  def visit_not(n)
-    op = n.operand.accept(self)
-    ensure_boolean!(op)
-    BooleanPrimitive.new(!op.value)
-  end
-
   def visit_and(n)
-    l = n.left.accept(self)
-    ensure_boolean!(l)
-
+    l = visit(n.left)
     return BooleanPrimitive.new(false) unless l.value
-
-    r = n.right.accept(self)
-    ensure_boolean!(r)
-
-    BooleanPrimitive.new(r.value)
+    BooleanPrimitive.new(visit(n.right).value)
   end
 
   def visit_or(n)
-    l = n.left.accept(self)
-    ensure_boolean!(l)
-
+    l = visit(n.left)
     return BooleanPrimitive.new(true) if l.value
+    BooleanPrimitive.new(visit(n.right).value)
+  end
 
-    r = n.right.accept(self)
-    ensure_boolean!(r)
-
-    BooleanPrimitive.new(r.value)
+  def visit_not(n)
+    BooleanPrimitive.new(!visit(n.operand).value)
   end
 
   # -------------------
-  # Variables / Program
+  # Unary
   # -------------------
-
-  def visit_var(n); @runtime.get_var(n.name); end
-
-  def visit_assign(n)
-    val = n.value.accept(self)
-    @runtime.set_var(n.name, val)
-    val
-  end
-
-  def visit_print(n)
-    val = n.value.accept(self)
-    puts val.value
-    val
-  end
-
-  def visit_program(n)
-    last = NullPrimitive.new
-    n.statements.each { |s| last = s.accept(self) }
-    last
+  def visit_negation(n)
+    v = visit(n.operand)
+    numeric(v) { |a| -a }
   end
 
   # -------------------
-  # Casting
+  # Cast (STRICT)
   # -------------------
-
   def visit_cast(n)
-    op = n.operand.accept(self)
+    v = visit(n.operand)
 
     case n.target_type
-    when FloatPrimitive
-      FloatPrimitive.new(op.value.to_f)
-    when IntegerPrimitive
-      IntegerPrimitive.new(op.value.to_i)
+    when :int
+      IntegerPrimitive.new(v.value.to_i)
+    when :double
+      FloatPrimitive.new(v.value.to_f)
+    when :bool
+      BooleanPrimitive.new(!!v.value)
+    when :string
+      StringPrimitive.new(v.value.to_s)
     else
-      raise "Unknown cast type"
+      raise "Invalid cast type: #{n.target_type}"
+    end
+  end
+
+  private
+
+  def numeric(l, r=nil)
+    a = l.value
+    b = r&.value
+
+    if r
+      if l.is_a?(FloatPrimitive) || r.is_a?(FloatPrimitive)
+        FloatPrimitive.new(yield(a.to_f, b.to_f))
+      else
+        IntegerPrimitive.new(yield(a, b))
+      end
+    else
+      yield(a)
     end
   end
 end

@@ -1,12 +1,17 @@
-program      = assignment
+program      = statement*
+
+statement    = printStmt
+             | assignment
+
+printStmt    = "print" "(" assignment ")"
 
 assignment   = IDENT "=" assignment
              | orExpr
 
-orExpr       = "or" andExpr
+orExpr       = orExpr "or" andExpr
              | andExpr
 
-andExpr      = "and" equality
+andExpr      = andExpr "and" equality
              | equality
 
 equality     = equality "==" comparison
@@ -49,5 +54,4 @@ primary      = INTEGER
              | BOOL
              | null
              | IDENT
-             | "print" "(" assignment ")"
              | "(" assignment ")"
