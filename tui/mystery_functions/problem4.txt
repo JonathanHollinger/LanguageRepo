@@ -1,3 +1,4 @@
 int int int
-sum = a + b
-sum / c
+sum = a + b;
+sum / 
+c;

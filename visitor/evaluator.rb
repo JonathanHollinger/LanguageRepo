@@ -1,4 +1,4 @@
-class Evaluator
+class EvaluatorVisitor
   def initialize(runtime)
     @runtime = runtime
   end
@@ -53,7 +53,17 @@ class Evaluator
   def visit_divide(n)
     l = visit(n.left)
     r = visit(n.right)
-    FloatPrimitive.new(l.value.to_f / r.value.to_f)
+
+    lv = l.value.to_f
+    rv = r.value.to_f
+
+    result = if rv == 0.0
+              Float::NAN
+            else
+              lv / rv
+            end
+
+    FloatPrimitive.new(result)
   end
 
   def visit_exponent(n)
@@ -113,7 +123,7 @@ class Evaluator
   end
 
   # -------------------
-  # Cast (STRICT)
+  # Cast
   # -------------------
   def visit_cast(n)
     v = visit(n.operand)
@@ -130,6 +140,20 @@ class Evaluator
     else
       raise "Invalid cast type: #{n.target_type}"
     end
+  end
+
+  # -------------------
+  # Program
+  # -------------------
+
+  def visit_program(node)
+    last = NullPrimitive.new
+
+    node.statements.each do |stmt|
+      last = visit(stmt)
+    end
+
+    last
   end
 
   private
@@ -149,3 +173,4 @@ class Evaluator
     end
   end
 end
+

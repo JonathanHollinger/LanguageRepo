@@ -1,7 +1,6 @@
 require 'curses'
 require_relative "../visitor/nodes"
 require_relative "../parser"
-
 include Curses
 
 class SimpleTUI
@@ -11,6 +10,7 @@ class SimpleTUI
     @problem_path = File.join("mystery_functions", problem_file)
     raise "Problem file not found" unless File.exist?(@problem_path)
 
+    #Ensure file name pattern
     @test_path = File.join("cases", problem_file.gsub(".txt", "Test.txt"))
     raise "Test file not found" unless File.exist?(@test_path)
 
@@ -25,14 +25,13 @@ class SimpleTUI
     @results = []
     @output_log = ""
 
-    @mode = :edit
+    @mode = :command
+
     @cursor_visible = true
 
-    # -----------------------
-    # 🧠 COMPILE ONCE
-    # -----------------------
-    @solution_ast = Parser.new(@solution_expr).parse
     @user_ast = nil
+
+    @runtime = Runtime.new
   end
 
   # -------------------
@@ -50,12 +49,17 @@ class SimpleTUI
   # -------------------
   # Load problem
   # -------------------
-
   def load_problem
     lines = File.read(@problem_path).lines.map(&:strip)
 
     @types = lines.first.split
-    @solution_expr = lines.last
+
+    # program is everything after type line
+    program_code = lines[1..-1].join("\n")
+
+    raise "Empty program in problem file" if program_code.strip.empty?
+
+    @solution_ast = Parser.new(program_code).parse
 
     @vars = []
   end
@@ -63,17 +67,14 @@ class SimpleTUI
   # -------------------
   # Load tests
   # -------------------
-
   def load_tests
     lines = File.read(@test_path).lines.map(&:strip)
     n, _p = lines.first.split.map(&:to_i)
 
     raw_cases = lines[1..n]
-
-    # infer variable count from first row
     p = raw_cases.first.split.length
 
-    @vars = (0...p).map { |i| ("a".ord + i).chr } # a, b, c...
+    @vars = (0...p).map { |i| ("a".ord + i).chr }
 
     @cases = raw_cases.map do |line|
       values = line.split.map(&:to_f)
@@ -82,29 +83,27 @@ class SimpleTUI
   end
 
   # -------------------
-  # Run AST (CORE ENGINE)
+  # CORE EXECUTION
   # -------------------
   def run_ast(ast, vars)
-    runtime = Runtime.new
+    @runtime = Runtime.new  # reset per test case (important)
 
-    vars.each { |k, v| runtime.set_var(k, wrap(v)) }
+    vars.each do |k, v|
+      @runtime.set_var(k, wrap(v))
+    end
 
-    evaluator = EvaluatorVisitor.new(runtime)
-
-    result = ast.accept(evaluator)
+    result = ast.accept(EvaluatorVisitor.new(@runtime))
 
     result.respond_to?(:value) ? result.value : result
   end
 
   # -------------------
-  # Run code
+  # RUN USER CODE
   # -------------------
-
   def run_code
     @results = []
     @output_log = ""
 
-    # compile user ONCE per run
     code = @lines.join("\n")
 
     begin
@@ -118,12 +117,20 @@ class SimpleTUI
       expected = run_ast(@solution_ast, c)
       actual   = run_ast(@user_ast, c)
 
-      passed =
-        if actual.is_a?(Numeric) && expected.is_a?(Numeric)
-          (actual - expected).abs < 0.01
-        else
+    passed =
+      if actual.is_a?(Numeric) && expected.is_a?(Numeric)
+        if expected.is_a?(Float) && actual.is_a?(Float) &&
+          expected.nan? && actual.nan?
+          true
+        elsif actual.is_a?(Float) && expected.is_a?(Float) &&
+              (actual.infinite? || expected.infinite?)
           actual == expected
+        else
+          (actual - expected).abs < 0.01
         end
+      else
+        actual == expected
+      end
 
       @results << {
         expected: expected,
@@ -131,7 +138,6 @@ class SimpleTUI
         passed: passed
       }
     end
-
   rescue => e
     @output_log = "Error: #{e.message}"
   end
@@ -139,13 +145,12 @@ class SimpleTUI
   # -------------------
   # DRAW
   # -------------------
-
   def draw
     clear
     @cursor_visible = !@cursor_visible
 
     # -------------------
-    # Cases
+    # CASES
     # -------------------
     setpos(0, 0)
     addstr("Cases:")
@@ -163,14 +168,14 @@ class SimpleTUI
         r = @results[i]
         row << r[:expected].to_s.ljust(10)
         row << r[:actual].to_s.ljust(10)
-        row << (r[:passed] ? "✔" : "✘")
+        row << (r[:passed] ? " Correct" : " Incorrect")
       end
 
       addstr(row.join)
     end
 
     # -------------------
-    # Editor
+    # EDITOR
     # -------------------
     base = 5 + @cases.size
 
@@ -182,15 +187,15 @@ class SimpleTUI
 
     HEIGHT.times do |i|
       setpos(base + 2 + i, 0)
+
       prefix = (i == @cursor_y) ? "> " : "  "
       addstr(prefix + @lines[i].ljust(56))
     end
 
-    # blinking cursor
+    # blinking cursor (edit only)
     if @mode == :edit && @cursor_visible
       y = base + 2 + @cursor_y
       x = 2 + @cursor_x
-
       line = @lines[@cursor_y]
       char = line[@cursor_x] || " "
 
@@ -199,7 +204,7 @@ class SimpleTUI
     end
 
     # -------------------
-    # Output
+    # OUTPUT
     # -------------------
     out_base = base + HEIGHT + 3
 
@@ -215,7 +220,7 @@ class SimpleTUI
     end
 
     # -------------------
-    # Controls
+    # CONTROLS
     # -------------------
     setpos(out_base + 9, 0)
     addstr("ESC: command mode | e: edit | r: run | q: quit")
@@ -224,9 +229,8 @@ class SimpleTUI
   end
 
   # -------------------
-  # INPUT LOOP
+  # INPUT LOOP (FIXED)
   # -------------------
-
   def run
     init_screen
     cbreak
@@ -244,11 +248,11 @@ class SimpleTUI
       when 'e'
         @mode = :edit
 
-      when 'q'
-        break if @mode == :command
-
       when 'r'
         run_code if @mode == :command
+
+      when 'q'
+        break if @mode == :command
 
       else
         next unless @mode == :edit

@@ -1,2 +1,2 @@
 int double
-a == int(b + 0.5)
+a == int(b + 0.5);

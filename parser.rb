@@ -100,7 +100,7 @@ class Parser
 
     while current
       statements << parse_statement
-      match(:SEMICOLON) # optional separator
+      match(:SEMICOLON)
     end
 
     Program.new(statements)
@@ -227,7 +227,7 @@ class Parser
 
     parse_primary
   end
-  
+
   def parse_primary
     tok = current
     error("Unexpected end of input") unless tok
