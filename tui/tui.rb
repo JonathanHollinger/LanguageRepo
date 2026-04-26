@@ -1,16 +1,21 @@
 require 'curses'
+require 'stringio'
 require_relative "../visitor/nodes"
 require_relative "../parser"
 include Curses
 
 class SimpleTUI
   HEIGHT = 5
+  MAX_CASES = 5
+
+  ESC = 27
+  ENTER = 10
+  BACKSPACE = 127
 
   def initialize(problem_file)
     @problem_path = File.join("mystery_functions", problem_file)
     raise "Problem file not found" unless File.exist?(@problem_path)
 
-    #Ensure file name pattern
     @test_path = File.join("cases", problem_file.gsub(".txt", "Test.txt"))
     raise "Test file not found" unless File.exist?(@test_path)
 
@@ -26,11 +31,11 @@ class SimpleTUI
     @output_log = ""
 
     @mode = :command
+    @case_input = ""
 
     @cursor_visible = true
 
     @user_ast = nil
-
     @runtime = Runtime.new
   end
 
@@ -53,14 +58,11 @@ class SimpleTUI
     lines = File.read(@problem_path).lines.map(&:strip)
 
     @types = lines.first.split
-
-    # program is everything after type line
     program_code = lines[1..-1].join("\n")
 
     raise "Empty program in problem file" if program_code.strip.empty?
 
     @solution_ast = Parser.new(program_code).parse
-
     @vars = []
   end
 
@@ -83,17 +85,29 @@ class SimpleTUI
   end
 
   # -------------------
+  # Save tests
+  # -------------------
+  def save_tests
+    File.open(@test_path, "w") do |f|
+      f.puts "#{@cases.size} #{@vars.size}"
+      @cases.each do |c|
+        line = @vars.map { |v| c[v] }.join(" ")
+        f.puts line
+      end
+    end
+  end
+
+  # -------------------
   # CORE EXECUTION
   # -------------------
   def run_ast(ast, vars)
-    @runtime = Runtime.new  # reset per test case (important)
+    @runtime = Runtime.new
 
     vars.each do |k, v|
       @runtime.set_var(k, wrap(v))
     end
 
     result = ast.accept(EvaluatorVisitor.new(@runtime))
-
     result.respond_to?(:value) ? result.value : result
   end
 
@@ -113,33 +127,46 @@ class SimpleTUI
       return
     end
 
+    old_stdout = $stdout
+    buffer = StringIO.new
+    $stdout = buffer
+
     @cases.each do |c|
-      expected = run_ast(@solution_ast, c)
-      actual   = run_ast(@user_ast, c)
+      begin
+        expected = run_ast(@solution_ast, c)
+        actual   = run_ast(@user_ast, c)
 
-    passed =
-      if actual.is_a?(Numeric) && expected.is_a?(Numeric)
-        if expected.is_a?(Float) && actual.is_a?(Float) &&
-          expected.nan? && actual.nan?
-          true
-        elsif actual.is_a?(Float) && expected.is_a?(Float) &&
-              (actual.infinite? || expected.infinite?)
-          actual == expected
-        else
-          (actual - expected).abs < 0.01
-        end
-      else
-        actual == expected
+        passed =
+          if actual.is_a?(Numeric) && expected.is_a?(Numeric)
+            (actual - expected).abs < 0.01
+          else
+            actual == expected
+          end
+
+        @results << {
+          expected: expected,
+          actual: actual,
+          passed: passed
+        }
+
+      rescue => e
+        @results << {
+          expected: "ERR",
+          actual: "ERR",
+          passed: false
+        }
+
+        @output_log += "Runtime Error: #{e.message}\n"
       end
-
-      @results << {
-        expected: expected,
-        actual: actual,
-        passed: passed
-      }
     end
+
+    @output_log = buffer.string + @output_log
+
   rescue => e
     @output_log = "Error: #{e.message}"
+
+  ensure
+    $stdout = old_stdout
   end
 
   # -------------------
@@ -149,9 +176,6 @@ class SimpleTUI
     clear
     @cursor_visible = !@cursor_visible
 
-    # -------------------
-    # CASES
-    # -------------------
     setpos(0, 0)
     addstr("Cases:")
 
@@ -174,9 +198,6 @@ class SimpleTUI
       addstr(row.join)
     end
 
-    # -------------------
-    # EDITOR
-    # -------------------
     base = 5 + @cases.size
 
     setpos(base, 0)
@@ -187,25 +208,19 @@ class SimpleTUI
 
     HEIGHT.times do |i|
       setpos(base + 2 + i, 0)
-
       prefix = (i == @cursor_y) ? "> " : "  "
       addstr(prefix + @lines[i].ljust(56))
     end
 
-    # blinking cursor (edit only)
     if @mode == :edit && @cursor_visible
       y = base + 2 + @cursor_y
       x = 2 + @cursor_x
-      line = @lines[@cursor_y]
-      char = line[@cursor_x] || " "
+      char = @lines[@cursor_y][@cursor_x] || " "
 
       setpos(y, x)
       attron(A_REVERSE) { addstr(char) }
     end
 
-    # -------------------
-    # OUTPUT
-    # -------------------
     out_base = base + HEIGHT + 3
 
     setpos(out_base, 0)
@@ -219,17 +234,19 @@ class SimpleTUI
       addstr(line)
     end
 
-    # -------------------
-    # CONTROLS
-    # -------------------
-    setpos(out_base + 9, 0)
-    addstr("ESC: command mode | e: edit | r: run | q: quit")
+    if @mode == :add_case
+      setpos(out_base + 8, 0)
+      addstr("New case: #{@case_input}")
+    end
+
+    setpos(out_base + 10, 0)
+    addstr("ESC: command | e: edit | r: run | a: add case | q: quit")
 
     refresh
   end
 
   # -------------------
-  # INPUT LOOP (FIXED)
+  # INPUT LOOP
   # -------------------
   def run
     init_screen
@@ -237,64 +254,109 @@ class SimpleTUI
     noecho
     stdscr.keypad(true)
 
-    loop do
-      draw
-      ch = getch
+    begin
+      loop do
+        draw
+        ch = getch
 
-      case ch
-      when 27
-        @mode = :command
+        if @mode == :add_case
+          case ch
+          when ENTER
+            values = @case_input.split.map(&:to_f)
 
-      when 'e'
-        @mode = :edit
+            if values.length == @vars.length
+              @cases << Hash[@vars.zip(values)]
+              @cases.shift if @cases.size > MAX_CASES
 
-      when 'r'
-        run_code if @mode == :command
+              save_tests
+              @results.clear
+              @output_log = "Case added."
+            else
+              @output_log = "Invalid case."
+            end
 
-      when 'q'
-        break if @mode == :command
+            @mode = :command
 
-      else
-        next unless @mode == :edit
+          when ESC
+            @mode = :command
+
+          when KEY_BACKSPACE, BACKSPACE
+            @case_input.chop!
+
+          else
+            @case_input << ch if ch.is_a?(String)
+          end
+
+          next
+        end
+
+        if @mode == :edit
+          case ch
+          when ESC
+            @mode = :command
+
+          when ENTER
+            if @cursor_y < HEIGHT - 1
+              @cursor_y += 1
+              @cursor_x = 0
+            end
+
+          when KEY_BACKSPACE, BACKSPACE
+            if @cursor_x > 0
+              @lines[@cursor_y].slice!(@cursor_x - 1)
+              @cursor_x -= 1
+            end
+
+          when KEY_LEFT
+            @cursor_x = [@cursor_x - 1, 0].max
+
+          when KEY_RIGHT
+            @cursor_x = [@cursor_x + 1, @lines[@cursor_y].length].min
+
+          when KEY_UP
+            @cursor_y = [@cursor_y - 1, 0].max
+            @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
+
+          when KEY_DOWN
+            @cursor_y = [@cursor_y + 1, HEIGHT - 1].min
+            @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
+
+          else
+            if ch.is_a?(String)
+              @lines[@cursor_y].insert(@cursor_x, ch)
+              @cursor_x += 1
+            end
+          end
+
+          next
+        end
 
         case ch
-        when 10
-          if @cursor_y < HEIGHT - 1
-            @cursor_y += 1
-            @cursor_x = 0
-          end
+        when ESC
+          @mode = :command
 
-        when KEY_BACKSPACE, 127
-          if @cursor_x > 0
-            @lines[@cursor_y].slice!(@cursor_x - 1)
-            @cursor_x -= 1
-          end
+        when 'e'
+          @mode = :edit
 
-        when KEY_LEFT
-          @cursor_x = [@cursor_x - 1, 0].max
+        when 'r'
+          run_code
 
-        when KEY_RIGHT
-          @cursor_x = [@cursor_x + 1, @lines[@cursor_y].length].min
+        when 'a'
+          @mode = :add_case
+          @case_input = ""
 
-        when KEY_UP
-          @cursor_y = [@cursor_y - 1, 0].max
-          @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
-
-        when KEY_DOWN
-          @cursor_y = [@cursor_y + 1, HEIGHT - 1].min
-          @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
-
-        else
-          if ch.is_a?(String)
-            @lines[@cursor_y].insert(@cursor_x, ch)
-            @cursor_x += 1
-          end
+        when 'q'
+          break
         end
       end
-    end
 
-  ensure
-    close_screen
+    rescue => e
+      close_screen
+      puts "Fatal Error: #{e.message}"
+      puts e.backtrace
+    ensure
+      close_screen
+    end
   end
 end
 

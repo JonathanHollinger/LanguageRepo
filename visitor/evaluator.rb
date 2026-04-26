@@ -156,6 +156,20 @@ class EvaluatorVisitor
     last
   end
 
+  # -------------------
+  # Print
+  # -------------------
+
+
+  def visit_print(n)
+    val = visit(n.value)
+
+    # Send output to stdout (your TUI captures this)
+    puts val.value
+
+    NullPrimitive.new
+  end
+
   private
 
   def numeric(l, r=nil)
