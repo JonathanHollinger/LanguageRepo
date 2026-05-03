@@ -19,8 +19,6 @@ class Lexer
     "for"   => :FOR,
     "func"  => :FUNC,
     "break" => :BREAK,
-    "int"   => :INT,
-    "double"=> :DOUBLE
   }
 
 TOKEN_REGEX = [

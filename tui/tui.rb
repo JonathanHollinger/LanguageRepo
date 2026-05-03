@@ -34,14 +34,12 @@ class SimpleTUI
     @mode = :command
     @case_input = ""
 
-    @cursor_visible = true
-
     @user_ast = nil
     @runtime = Runtime.new
   end
 
   # -------------------
-  # FIX: clean display formatting (IMPORTANT)
+  # DISPLAY
   # -------------------
   def display_value(v)
     case v
@@ -57,7 +55,7 @@ class SimpleTUI
   end
 
   # -------------------
-  # Wrap primitives (runtime output)
+  # WRAP
   # -------------------
   def wrap(val)
     case val
@@ -68,14 +66,32 @@ class SimpleTUI
     when TrueClass, FalseClass
       BooleanPrimitive.new(val)
     when Array
-      ArrayPrimitive.new(val.map { |v| wrap(v) })
+      ArrayPrimitive.new(val.compact.map { |v| wrap(v) })
     else
       StringPrimitive.new(val.to_s)
     end
   end
 
   # -------------------
-  # Load problem
+  # PARSER
+  # -------------------
+  def parse_value(v)
+    v = v.strip
+
+    if v.start_with?("[") && v.end_with?("]")
+      inner = v[1..-2].strip
+      return [] if inner.empty?
+      return inner.split(",").map { |x| parse_value(x) }
+    end
+
+    return v.to_i if v.match?(/\A-?\d+\z/)
+    return v.to_f if v.match?(/\A-?\d+\.\d+\z/)
+
+    v
+  end
+
+  # -------------------
+  # LOAD PROBLEM
   # -------------------
   def load_problem
     lines = File.read(@problem_path).lines.map(&:strip)
@@ -90,7 +106,7 @@ class SimpleTUI
   end
 
   # -------------------
-  # Load tests
+  # LOAD TESTS
   # -------------------
   def load_tests
     lines = File.read(@test_path).lines.map(&:strip)
@@ -103,46 +119,30 @@ class SimpleTUI
 
     @cases = raw_cases.map do |line|
       parts = line.strip.scan(/\[[^\]]*\]|[^\s]+/)
-      values = parts.map { |v| parse_case_value(v) }
+      values = parts.map { |v| parse_value(v) }
       Hash[@vars.zip(values)]
     end
   end
 
   # -------------------
-  # FIXED: case parsing (arrays preserved)
-  # -------------------
-  def parse_case_value(v)
-    v = v.strip
-
-    if v.start_with?("[") && v.end_with?("]")
-      inner = v[1..-2]
-
-      arr = inner.split(",").map do |x|
-        x.strip.include?(".") ? x.strip.to_f : x.strip.to_i
-      end
-
-      return arr
-    end
-
-    v.to_f
-  end
-
-  # -------------------
-  # Save tests
+  # SAVE TESTS
   # -------------------
   def save_tests
     File.open(@test_path, "w") do |f|
       f.puts "#{@cases.size} #{@vars.size}"
 
       @cases.each do |c|
-        line = @vars.map { |v| c[v] }.join(" ")
-        f.puts line
+        line = @vars.map do |v|
+          val = c[v]
+          val.is_a?(Array) ? "[" + val.join(",") + "]" : val.to_s
+        end
+        f.puts line.join(" ")
       end
     end
   end
 
   # -------------------
-  # CORE EXECUTION
+  # EXECUTION
   # -------------------
   def run_ast(ast, vars)
     @runtime = Runtime.new
@@ -155,9 +155,6 @@ class SimpleTUI
     result.respond_to?(:value) ? result.value : result
   end
 
-  # -------------------
-  # RUN USER CODE
-  # -------------------
   def run_code
     @results = []
     @output_log = ""
@@ -165,7 +162,7 @@ class SimpleTUI
     code = @lines.join("\n")
 
     begin
-      @user_ast = Parser.new(code).parse
+      user_ast = Parser.new(code).parse
     rescue => e
       @output_log = "Parse Error: #{e.message}"
       return
@@ -178,43 +175,112 @@ class SimpleTUI
     @cases.each do |c|
       begin
         expected = run_ast(@solution_ast, c)
-        actual = run_ast(@user_ast, c)
+        actual = run_ast(user_ast, c)
 
         passed =
-          if actual.is_a?(Numeric) && expected.is_a?(Numeric)
+          if actual.nil? || expected.nil?
+            false
+          elsif actual.is_a?(Numeric) && expected.is_a?(Numeric)
             (actual - expected).abs < 0.01
           else
             actual == expected
           end
 
-        @results << {
-          expected: expected,
-          actual: actual,
-          passed: passed
-        }
+        @results << { expected: expected, actual: actual, passed: passed }
 
       rescue => e
-        @results << {
-          expected: "ERR",
-          actual: "ERR",
-          passed: false
-        }
-
+        @results << { expected: "ERR", actual: "ERR", passed: false }
         @output_log += "Runtime Error: #{e.message}\n"
       end
     end
 
     @output_log = buffer.string + @output_log
 
-  rescue => e
-    @output_log = "Error: #{e.message}"
-
   ensure
     $stdout = old_stdout
   end
 
   # -------------------
-  # DRAW UI
+  # INPUT HELPERS
+  # -------------------
+  def printable?(ch)
+    ch.is_a?(String) && ch.length == 1 && ch.ord >= 32
+  end
+
+  def backspace?(ch)
+    [Curses::KEY_BACKSPACE, 127, 8].include?(ch)
+  end
+
+  # -------------------
+  # EDIT INPUT
+  # -------------------
+  def handle_edit_input(ch)
+    
+
+    if ch == ESC || ch == 13
+      @mode = :command
+
+    elsif backspace?(ch)
+      line = @lines[@cursor_y]
+
+      if @cursor_x > 0
+        line[@cursor_x - 1] = ""
+        @cursor_x -= 1
+      end
+
+    elsif ch == Curses::KEY_LEFT
+      @cursor_x = [@cursor_x - 1, 0].max
+
+    elsif ch == Curses::KEY_RIGHT
+      @cursor_x = [@cursor_x + 1, @lines[@cursor_y].length].min
+
+    elsif ch == Curses::KEY_UP
+      @cursor_y = [@cursor_y - 1, 0].max
+      @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
+
+    elsif ch == Curses::KEY_DOWN
+      @cursor_y = [@cursor_y + 1, HEIGHT - 1].min
+      @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
+
+    elsif printable?(ch)
+      line = @lines[@cursor_y]
+      @lines[@cursor_y] = line[0...@cursor_x] + ch + line[@cursor_x..-1].to_s
+      @cursor_x += 1
+    end
+  end
+
+  # -------------------
+  # ADD CASE INPUT
+  # -------------------
+  def handle_add_case_input(ch)
+    return if ch == ESC
+
+    if ch == ENTER || ch == 13
+      add_case_from_input
+      @mode = :command
+
+    elsif backspace?(ch)
+      @case_input = @case_input.chop
+
+    elsif printable?(ch)
+      @case_input << ch
+    end
+  end
+
+  def add_case_from_input
+    parts = @case_input.strip.scan(/\[[^\]]*\]|[^\s]+/)
+    values = parts.map { |v| parse_value(v) }
+
+    return if values.size != @vars.size
+
+    @cases << Hash[@vars.zip(values)]
+    save_tests
+    run_code
+    @case_input = ""
+  end
+
+  # -------------------
+  # DRAW
   # -------------------
   def draw
     clear
@@ -246,16 +312,28 @@ class SimpleTUI
     setpos(base, 0)
     addstr("-" * 60)
 
+    mode_label =
+      case @mode
+      when :edit then "EDIT"
+      when :add_case then "ADD CASE"
+      else "COMMAND"
+      end
+
     setpos(base + 1, 0)
-    addstr("Code (#{@mode.upcase})")
+    addstr("Code (#{mode_label})")
 
     HEIGHT.times do |i|
       setpos(base + 2 + i, 0)
-      prefix = (i == @cursor_y) ? "> " : "  "
+      prefix = (i == @cursor_y && @mode == :edit) ? "> " : "  "
       addstr(prefix + @lines[i].ljust(56))
     end
 
-    out_base = base + HEIGHT + 3
+    if @mode == :add_case
+      setpos(base + HEIGHT + 3, 0)
+      addstr("Input: #{@case_input}")
+    end
+
+    out_base = base + HEIGHT + 5
 
     setpos(out_base, 0)
     addstr("-" * 60)
@@ -268,33 +346,23 @@ class SimpleTUI
       addstr(line)
     end
 
-
     setpos(out_base + 10, 0)
     addstr("ESC: command | e: edit | r: run | a: add case | q: quit")
+
+    # ---- CURSOR FIX ----
+    if @mode == :edit
+      curs_set(1)
+      base = 5 + @cases.size
+      setpos(base + 2 + @cursor_y, 2 + @cursor_x)
+    else
+      curs_set(0)
+    end
 
     refresh
   end
 
-  def add_case_from_input
-    parts = @case_input.strip.scan(/\[[^\]]*\]|[^\s]+/)
-
-    values = parts.map { |v| parse_case_value(v) }
-
-    unless values.size == @vars.size
-      @output_log = "Invalid case: expected #{@vars.size} values"
-      return
-    end
-
-    new_case = Hash[@vars.zip(values)]
-    @cases << new_case
-
-    save_tests
-    run_code
-    @case_input = ""
-  end
-
   # -------------------
-  # INPUT LOOP
+  # MAIN LOOP
   # -------------------
   def run
     init_screen
@@ -302,45 +370,33 @@ class SimpleTUI
     noecho
     stdscr.keypad(true)
 
+    curs_set(1)
+
     begin
       loop do
         draw
         ch = getch
 
-        case ch
-
-        when ESC
-          @mode = :command
-
-        when 'e'
-          @mode = :edit
-
-        when 'r'
-          run_code
-
-        when 'a'
-          @mode = :add_case
-          @case_input = ""
-
-        when 'q'
-          break
-
-        # ---------------------------
-        # ADD CASE INPUT MODE
-        # ---------------------------
-        else
-          if @mode == :add_case
-            if ch == ENTER || ch == 13
-              add_case_from_input
-              @mode = :command
-
-            elsif ch == BACKSPACE || ch == 127 || ch == 8
-              @case_input = @case_input[0..-2]
-
-            else
-              @case_input << ch.to_s
-            end
+        case @mode
+        when :command
+          case ch
+          when 'e'
+            @mode = :edit
+            @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
+          when 'r'
+            run_code
+          when 'a'
+            @mode = :add_case
+            @case_input = ""
+          when 'q'
+            break
           end
+
+        when :edit
+          handle_edit_input(ch)
+
+        when :add_case
+          handle_add_case_input(ch)
         end
       end
 
