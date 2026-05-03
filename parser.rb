@@ -395,7 +395,6 @@ class Parser
         node = FunctionCall.new(name, args)
       end
 
-      # array indexing (supports chaining like a[0][1])
       while match(:LBRACKET)
         index = parse_assignment
         eat(:RBRACKET)

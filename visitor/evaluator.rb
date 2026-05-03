@@ -60,7 +60,7 @@ class EvaluatorVisitor
         return val
       end
 
-      # fallback: Runtime API check
+      # fallback: check Runtime
       begin
         scope.get_var(n.name)
         scope.set_var(n.name, val)
@@ -70,7 +70,6 @@ class EvaluatorVisitor
       end
     end
 
-    # if not found, define in current scope
     current_scope.set_var(n.name, val)
     val
   end
