@@ -73,7 +73,12 @@ primary       = INTEGER
               | "null"
               | IDENT
               | funcCall
+              | break
               | "(" assignment ")" ;
+
+
+postfix = primary ("(" argList? ")"  "[" assignment "]")* 
+              | ("[" assignment "]")* ;
 
 funcCall      = IDENT "(" argList? ")" ;
 
