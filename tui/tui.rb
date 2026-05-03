@@ -2,6 +2,7 @@ require 'curses'
 require 'stringio'
 require_relative "../visitor/nodes"
 require_relative "../parser"
+
 include Curses
 
 class SimpleTUI
@@ -40,14 +41,36 @@ class SimpleTUI
   end
 
   # -------------------
-  # Wrapping
+  # FIX: clean display formatting (IMPORTANT)
+  # -------------------
+  def display_value(v)
+    case v
+    when Array
+      "[" + v.map { |x| display_value(x) }.join(", ") + "]"
+    when ArrayPrimitive
+      display_value(v.value)
+    when IntegerPrimitive, FloatPrimitive, BooleanPrimitive, StringPrimitive
+      v.value.to_s
+    else
+      v.to_s
+    end
+  end
+
+  # -------------------
+  # Wrap primitives (runtime output)
   # -------------------
   def wrap(val)
     case val
-    when Integer then IntegerPrimitive.new(val)
-    when Float then FloatPrimitive.new(val)
-    when TrueClass, FalseClass then BooleanPrimitive.new(val)
-    else StringPrimitive.new(val.to_s)
+    when Integer
+      IntegerPrimitive.new(val)
+    when Float
+      FloatPrimitive.new(val)
+    when TrueClass, FalseClass
+      BooleanPrimitive.new(val)
+    when Array
+      ArrayPrimitive.new(val.map { |v| wrap(v) })
+    else
+      StringPrimitive.new(val.to_s)
     end
   end
 
@@ -74,14 +97,34 @@ class SimpleTUI
     n, _p = lines.first.split.map(&:to_i)
 
     raw_cases = lines[1..n]
-    p = raw_cases.first.split.length
 
+    p = raw_cases.first.split.length
     @vars = (0...p).map { |i| ("a".ord + i).chr }
 
     @cases = raw_cases.map do |line|
-      values = line.split.map(&:to_f)
+      parts = line.strip.scan(/\[[^\]]*\]|[^\s]+/)
+      values = parts.map { |v| parse_case_value(v) }
       Hash[@vars.zip(values)]
     end
+  end
+
+  # -------------------
+  # FIXED: case parsing (arrays preserved)
+  # -------------------
+  def parse_case_value(v)
+    v = v.strip
+
+    if v.start_with?("[") && v.end_with?("]")
+      inner = v[1..-2]
+
+      arr = inner.split(",").map do |x|
+        x.strip.include?(".") ? x.strip.to_f : x.strip.to_i
+      end
+
+      return arr
+    end
+
+    v.to_f
   end
 
   # -------------------
@@ -90,6 +133,7 @@ class SimpleTUI
   def save_tests
     File.open(@test_path, "w") do |f|
       f.puts "#{@cases.size} #{@vars.size}"
+
       @cases.each do |c|
         line = @vars.map { |v| c[v] }.join(" ")
         f.puts line
@@ -134,7 +178,7 @@ class SimpleTUI
     @cases.each do |c|
       begin
         expected = run_ast(@solution_ast, c)
-        actual   = run_ast(@user_ast, c)
+        actual = run_ast(@user_ast, c)
 
         passed =
           if actual.is_a?(Numeric) && expected.is_a?(Numeric)
@@ -170,11 +214,10 @@ class SimpleTUI
   end
 
   # -------------------
-  # DRAW
+  # DRAW UI
   # -------------------
   def draw
     clear
-    @cursor_visible = !@cursor_visible
 
     setpos(0, 0)
     addstr("Cases:")
@@ -186,13 +229,13 @@ class SimpleTUI
     @cases.each_with_index do |c, i|
       setpos(2 + i, 0)
 
-      row = @vars.map { |v| c[v].to_s.ljust(10) }
+      row = @vars.map { |v| display_value(c[v]).ljust(10) }
 
       if @results[i]
         r = @results[i]
-        row << r[:expected].to_s.ljust(10)
-        row << r[:actual].to_s.ljust(10)
-        row << (r[:passed] ? " Correct" : " Incorrect")
+        row << display_value(r[:expected]).ljust(10)
+        row << display_value(r[:actual]).ljust(10)
+        row << (r[:passed] ? "Correct" : "Incorrect")
       end
 
       addstr(row.join)
@@ -212,15 +255,6 @@ class SimpleTUI
       addstr(prefix + @lines[i].ljust(56))
     end
 
-    if @mode == :edit && @cursor_visible
-      y = base + 2 + @cursor_y
-      x = 2 + @cursor_x
-      char = @lines[@cursor_y][@cursor_x] || " "
-
-      setpos(y, x)
-      attron(A_REVERSE) { addstr(char) }
-    end
-
     out_base = base + HEIGHT + 3
 
     setpos(out_base, 0)
@@ -234,15 +268,29 @@ class SimpleTUI
       addstr(line)
     end
 
-    if @mode == :add_case
-      setpos(out_base + 8, 0)
-      addstr("New case: #{@case_input}")
-    end
 
     setpos(out_base + 10, 0)
     addstr("ESC: command | e: edit | r: run | a: add case | q: quit")
 
     refresh
+  end
+
+  def add_case_from_input
+    parts = @case_input.strip.scan(/\[[^\]]*\]|[^\s]+/)
+
+    values = parts.map { |v| parse_case_value(v) }
+
+    unless values.size == @vars.size
+      @output_log = "Invalid case: expected #{@vars.size} values"
+      return
+    end
+
+    new_case = Hash[@vars.zip(values)]
+    @cases << new_case
+
+    save_tests
+    run_code
+    @case_input = ""
   end
 
   # -------------------
@@ -259,79 +307,8 @@ class SimpleTUI
         draw
         ch = getch
 
-        if @mode == :add_case
-          case ch
-          when ENTER
-            values = @case_input.split.map(&:to_f)
-
-            if values.length == @vars.length
-              @cases << Hash[@vars.zip(values)]
-              @cases.shift if @cases.size > MAX_CASES
-
-              save_tests
-              @results.clear
-              @output_log = "Case added."
-            else
-              @output_log = "Invalid case."
-            end
-
-            @mode = :command
-
-          when ESC
-            @mode = :command
-
-          when KEY_BACKSPACE, BACKSPACE
-            @case_input.chop!
-
-          else
-            @case_input << ch if ch.is_a?(String)
-          end
-
-          next
-        end
-
-        if @mode == :edit
-          case ch
-          when ESC
-            @mode = :command
-
-          when ENTER
-            if @cursor_y < HEIGHT - 1
-              @cursor_y += 1
-              @cursor_x = 0
-            end
-
-          when KEY_BACKSPACE, BACKSPACE
-            if @cursor_x > 0
-              @lines[@cursor_y].slice!(@cursor_x - 1)
-              @cursor_x -= 1
-            end
-
-          when KEY_LEFT
-            @cursor_x = [@cursor_x - 1, 0].max
-
-          when KEY_RIGHT
-            @cursor_x = [@cursor_x + 1, @lines[@cursor_y].length].min
-
-          when KEY_UP
-            @cursor_y = [@cursor_y - 1, 0].max
-            @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
-
-          when KEY_DOWN
-            @cursor_y = [@cursor_y + 1, HEIGHT - 1].min
-            @cursor_x = [@cursor_x, @lines[@cursor_y].length].min
-
-          else
-            if ch.is_a?(String)
-              @lines[@cursor_y].insert(@cursor_x, ch)
-              @cursor_x += 1
-            end
-          end
-
-          next
-        end
-
         case ch
+
         when ESC
           @mode = :command
 
@@ -347,6 +324,23 @@ class SimpleTUI
 
         when 'q'
           break
+
+        # ---------------------------
+        # ADD CASE INPUT MODE
+        # ---------------------------
+        else
+          if @mode == :add_case
+            if ch == ENTER || ch == 13
+              add_case_from_input
+              @mode = :command
+
+            elsif ch == BACKSPACE || ch == 127 || ch == 8
+              @case_input = @case_input[0..-2]
+
+            else
+              @case_input << ch.to_s
+            end
+          end
         end
       end
 

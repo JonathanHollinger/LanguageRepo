@@ -1,57 +1,80 @@
-program      = (statement ";")*
+program       = (statement ";")* ;
 
-statement    = printStmt
-             | assignment
+statement     = printStmt
+              | assignment
+              | conditional
+              | whileLoop
+              | forLoop
+              | functionDecl
+              | funcCall ;
 
-printStmt    = "print" "(" assignment ")"
+block         = "{" program "}" ;
 
-assignment   = IDENT "=" assignment
-             | orExpr
+conditional   = "if" orExpr block
+                ("else" (conditional | block))? ;
 
-orExpr       = orExpr "or" andExpr
-             | andExpr
+whileLoop     = "while" orExpr block ;
 
-andExpr      = andExpr "and" equality
-             | equality
+forLoop       = "for" "(" assignment ";" orExpr ";" assignment ")" block ;
 
-equality     = equality "==" comparison
-             | comparison
+functionDecl  = "func" IDENT "(" paramList? ")" block ;
 
-comparison   = comparison "<=" shift
-             | comparison ">=" shift
-             | comparison ">" shift
-             | comparison "<" shift
-             | shift
+paramList     = IDENT ("," IDENT)* ;
 
-shift        = shift "<<" term
-             | term
+printStmt     = "print" "(" assignment ")" ;
 
-term         = term "+" factor
-             | term "-" factor
-             | factor
+assignment    = IDENT "=" assignment
+              | orExpr ;
 
-factor       = factor "*" unary
-             | factor "/" unary
-             | factor "%" unary
-             | factor "&" unary
-             | unary
+orExpr        = orExpr "or" andExpr
+              | andExpr ;
 
-unary        = "-" unary
-             | "!" unary
-             | "~" unary
-             | exp
+andExpr       = andExpr "and" equality
+              | equality ;
 
-exp          = cast "^" exp
-             | cast
+equality      = equality "==" comparison
+              | comparison ;
 
-cast         = "int(" cast ")"
-             | "double(" cast ")"
-             | primary
+comparison    = comparison "<=" shift
+              | comparison ">=" shift
+              | comparison ">" shift
+              | comparison "<" shift
+              | shift ;
 
-primary      = INTEGER
-             | FLOAT
-             | STRING
-             | BOOL
-             | null
-             | IDENT
-             | "(" assignment ")"
+shift         = shift "<<" term
+              | term ;
+
+term          = term "+" factor
+              | term "-" factor
+              | factor ;
+
+factor        = factor "*" unary
+              | factor "/" unary
+              | factor "%" unary
+              | factor "&" unary
+              | unary ;
+
+unary         = "-" unary
+              | "!" unary
+              | "~" unary
+              | exp ;
+
+exp           = cast "^" exp
+              | cast ;
+
+cast          = "int(" cast ")"
+              | "double(" cast ")"
+              | primary ;
+
+primary       = INTEGER
+              | FLOAT
+              | STRING
+              | BOOL
+              | "null"
+              | IDENT
+              | funcCall
+              | "(" assignment ")" ;
+
+funcCall      = IDENT "(" argList? ")" ;
+
+argList       = assignment ("," assignment)* ;

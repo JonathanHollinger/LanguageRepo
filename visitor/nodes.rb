@@ -150,7 +150,7 @@ class Equals < BinaryOperator
 end
 
 class LessThan < BinaryOperator
-  def accept(visitor) = visitor.visit_less(self)
+  def accept(visitor) = visitor.visit_less_than(self)
 end
 
 class LessEqual < BinaryOperator
@@ -255,7 +255,7 @@ class Cast < UnaryOperator
 end
 
 # -------------------
-# Runtime (kept minimal, no evaluation logic)
+# Runtime 
 # -------------------
 
 class Runtime
@@ -269,5 +269,136 @@ class Runtime
 
   def get_var(name)
     @variables[name] || raise("Undefined variable '#{name}'")
+  end
+end
+
+# -------------------
+# Control Flow
+# -------------------
+
+class Block
+  attr_reader :program
+
+  def initialize(program)
+    @program = program
+  end
+
+  def accept(visitor)
+    visitor.visit_block(self)
+  end
+end
+
+class If
+  attr_reader :condition, :then_block, :else_branch
+
+  def initialize(condition, then_block, else_branch = nil)
+    @condition = condition
+    @then_block = then_block
+    @else_branch = else_branch
+  end
+
+  def accept(visitor)
+    visitor.visit_if(self)
+  end
+end
+
+class While
+  attr_reader :condition, :block
+
+  def initialize(condition, block)
+    @condition = condition
+    @block = block
+  end
+
+  def accept(visitor)
+    visitor.visit_while(self)
+  end
+end
+
+class For
+  attr_reader :init, :condition, :step, :block
+
+  def initialize(init, condition, step, block)
+    @init = init
+    @condition = condition
+    @step = step
+    @block = block
+  end
+
+  def accept(visitor)
+    visitor.visit_for(self)
+  end
+end
+
+class FunctionDecl
+  attr_reader :name, :params, :body
+
+  def initialize(name, params, body)
+    @name = name
+    @params = params # array of strings
+    @body = body     # Block
+  end
+
+  def accept(visitor)
+    visitor.visit_function_decl(self)
+  end
+end
+
+class FunctionCall
+  attr_reader :name, :args
+
+  def initialize(name, args)
+    @name = name
+    @args = args
+  end
+
+  def accept(visitor)
+    visitor.visit_function_call(self)
+  end
+end
+
+class Break
+  def accept(visitor)
+    visitor.visit_break(self)
+  end
+end
+
+# -------------------
+# Control Flow
+# -------------------
+class ArrayPrimitive
+  attr_reader :value
+
+  def initialize(value)
+    @value = value # array of evaluated values
+  end
+
+  def accept(visitor)
+    visitor.visit_array_primitive(self)
+  end
+end
+
+class ArrayAccess
+  attr_reader :array, :index
+
+  def initialize(array, index)
+    @array = array
+    @index = index
+  end
+
+  def accept(visitor)
+    visitor.visit_array_access(self)
+  end
+end
+
+class ArrayAssign
+  def initialize(array, index, value)
+    @array = array
+    @index = index
+    @value = value
+  end
+
+  def accept(visitor)
+    visitor.visit_array_assign(self)
   end
 end

@@ -1,0 +1,5 @@
+int
+for(i = a; i < 5; i = i + 1) {
+    print(i)
+}
+if a < 5 {5 - a} else {"Too large"}

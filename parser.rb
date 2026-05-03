@@ -35,7 +35,6 @@ class Parser
   # ---------------------------
   # Error handling
   # ---------------------------
-
   def error(message, tok = current)
     if tok
       raise ParseError, "#{message} at '#{tok.value}' (#{tok.start_pos}-#{tok.end_pos})"
@@ -47,7 +46,6 @@ class Parser
   # ---------------------------
   # Helpers
   # ---------------------------
-
   def current
     @tokens[@pos]
   end
@@ -84,7 +82,6 @@ class Parser
       op = current.type
       eat(op)
       right = send(subrule)
-
       left = operators[op].new(left, right)
     end
 
@@ -92,13 +89,12 @@ class Parser
   end
 
   # ---------------------------
-  # Grammar
+  # PROGRAM
   # ---------------------------
-
   def parse_program
     statements = []
 
-    while current
+    while current && current.type != :EOF
       statements << parse_statement
       match(:SEMICOLON)
     end
@@ -106,9 +102,24 @@ class Parser
     Program.new(statements)
   end
 
+  # ---------------------------
+  # STATEMENTS
+  # ---------------------------
   def parse_statement
-    if check(:PRINT)
+    case current&.type
+    when :PRINT
       parse_print
+    when :IF
+      parse_if
+    when :WHILE
+      parse_while
+    when :FOR
+      parse_for
+    when :FUNC
+      parse_function_decl
+    when :BREAK
+      eat(:BREAK)
+      Break.new
     else
       parse_assignment
     end
@@ -122,9 +133,117 @@ class Parser
     Print.new(value)
   end
 
+  # ---------------------------
+  # BLOCKS
+  # ---------------------------
+  def parse_block
+    eat(:LBRACE)
+    statements = []
+
+    until check(:RBRACE)
+      statements << parse_statement
+      match(:SEMICOLON)
+    end
+
+    eat(:RBRACE)
+    Block.new(Program.new(statements))
+  end
+
+  # ---------------------------
+  # CONTROL FLOW
+  # ---------------------------
+  def parse_if
+    eat(:IF)
+    condition = parse_assignment
+    then_block = parse_block
+
+    else_branch = nil
+
+    if match(:ELSE)
+      if check(:IF)
+        else_branch = parse_if
+      else
+        else_branch = parse_block
+      end
+    end
+
+    If.new(condition, then_block, else_branch)
+  end
+
+  def parse_while
+    eat(:WHILE)
+    condition = parse_assignment
+    block = parse_block
+    While.new(condition, block)
+  end
+
+  def parse_for
+    eat(:FOR)
+    eat(:LPAREN)
+
+    init = parse_assignment
+    eat(:SEMICOLON)
+
+    condition = parse_assignment
+    eat(:SEMICOLON)
+
+    step = parse_assignment
+    eat(:RPAREN)
+
+    block = parse_block
+
+    For.new(init, condition, step, block)
+  end
+
+  # ---------------------------
+  # FUNCTIONS
+  # ---------------------------
+  def parse_function_decl
+    eat(:FUNC)
+    name = eat(:IDENT).value
+
+    eat(:LPAREN)
+    params = []
+
+    unless check(:RPAREN)
+      params << eat(:IDENT).value
+      while match(:COMMA)
+        params << eat(:IDENT).value
+      end
+    end
+
+    eat(:RPAREN)
+
+    body = parse_block
+
+    FunctionDecl.new(name, params, body)
+  end
+
+  # ---------------------------
+  # ASSIGNMENT / EXPRESSIONS
+  # ---------------------------
   def parse_assignment
     expr = parse_or
 
+    # array assignment: arr[0] = value
+    if match(:LBRACKET)
+      index = parse_assignment
+      eat(:RBRACKET)
+
+      if match(:ASSIGN)
+        value = parse_assignment
+
+        unless expr.is_a?(Var) || expr.is_a?(ArrayAccess)
+          error("Left side of array assignment must be variable or array access")
+        end
+
+        return ArrayAssign.new(expr, index, value)
+      else
+        error("Expected '=' after array index")
+      end
+    end
+
+    # normal assignment
     if match(:ASSIGN)
       unless expr.is_a?(Var)
         error("Left side of assignment must be a variable")
@@ -138,21 +257,15 @@ class Parser
   end
 
   def parse_or
-    parse_binary(:parse_and, {
-      OR: Or
-    })
+    parse_binary(:parse_and, { OR: Or })
   end
 
   def parse_and
-    parse_binary(:parse_equality, {
-      AND: And
-    })
+    parse_binary(:parse_equality, { AND: And })
   end
 
   def parse_equality
-    parse_binary(:parse_comparison, {
-      EQ: Equals
-    })
+    parse_binary(:parse_comparison, { EQ: Equals })
   end
 
   def parse_comparison
@@ -165,9 +278,7 @@ class Parser
   end
 
   def parse_shift
-    parse_binary(:parse_term, {
-      SHIFT: ShiftLeft
-    })
+    parse_binary(:parse_term, { SHIFT: ShiftLeft })
   end
 
   def parse_term
@@ -208,12 +319,15 @@ class Parser
     left
   end
 
+  # ---------------------------
+  # CASTS
+  # ---------------------------
   def parse_cast
     if current&.type == :IDENT
       type_name = current.value
 
       if [:int, :double, :bool, :string].include?(type_name.to_sym) &&
-        @tokens[@pos + 1]&.type == :LPAREN
+         @tokens[@pos + 1]&.type == :LPAREN
 
         eat(:IDENT)
         eat(:LPAREN)
@@ -228,12 +342,14 @@ class Parser
     parse_primary
   end
 
+  # ---------------------------
+  # PRIMARY (variables, literals, calls)
+  # ---------------------------
   def parse_primary
     tok = current
     error("Unexpected end of input") unless tok
 
     case tok.type
-
     when :INTEGER
       eat(:INTEGER)
       IntegerPrimitive.new(tok.value.to_i)
@@ -259,8 +375,34 @@ class Parser
       NullPrimitive.new
 
     when :IDENT
+      name = tok.value
       eat(:IDENT)
-      Var.new(tok.value)
+
+      node = Var.new(name)
+
+      # function call
+      if match(:LPAREN)
+        args = []
+
+        unless check(:RPAREN)
+          args << parse_assignment
+          while match(:COMMA)
+            args << parse_assignment
+          end
+        end
+
+        eat(:RPAREN)
+        node = FunctionCall.new(name, args)
+      end
+
+      # array indexing (supports chaining like a[0][1])
+      while match(:LBRACKET)
+        index = parse_assignment
+        eat(:RBRACKET)
+        node = ArrayAccess.new(node, index)
+      end
+
+      node
 
     when :LPAREN
       eat(:LPAREN)
@@ -268,9 +410,23 @@ class Parser
       eat(:RPAREN)
       expr
 
+    when :LBRACKET
+      eat(:LBRACKET)
+
+      elements = []
+
+      unless check(:RBRACKET)
+        elements << parse_assignment
+        while match(:COMMA)
+          elements << parse_assignment
+        end
+      end
+
+      eat(:RBRACKET)
+      ArrayPrimitive.new(elements)
+
     else
       error("Unexpected token", tok)
     end
   end
-
 end
