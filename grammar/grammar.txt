@@ -6,7 +6,8 @@ statement     = printStmt
               | whileLoop
               | forLoop
               | functionDecl
-              | funcCall ;
+              | funcCall
+              | breakStmt ;
 
 block         = "{" program "}" ;
 
@@ -23,8 +24,23 @@ paramList     = IDENT ("," IDENT)* ;
 
 printStmt     = "print" "(" assignment ")" ;
 
-assignment    = IDENT "=" assignment
+
+
+/* =========================
+   ASSIGNMENT
+   ========================= */
+
+assignment    = lvalue "=" assignment
               | orExpr ;
+
+lvalue        = IDENT
+              | postfix "[" assignment "]" ;
+
+
+
+/* =========================
+   EXPRESSIONS
+   ========================= */
 
 orExpr        = orExpr "or" andExpr
               | andExpr ;
@@ -64,7 +80,24 @@ exp           = cast "^" exp
 
 cast          = "int(" cast ")"
               | "double(" cast ")"
-              | primary ;
+              | postfix ;
+
+
+
+/* =========================
+   POSTFIX
+   ========================= */
+
+postfix       = primary postfixOp* ;
+
+postfixOp     = "(" argList? ")"
+              | "[" assignment "]" ;
+
+
+
+/* =========================
+   PRIMARY EXPRESSIONS
+   ========================= */
 
 primary       = INTEGER
               | FLOAT
@@ -72,14 +105,33 @@ primary       = INTEGER
               | BOOL
               | "null"
               | IDENT
-              | funcCall
-              | break
+              | arrayLiteral
               | "(" assignment ")" ;
 
 
-postfix = primary ("(" argList? ")"  "[" assignment "]")* 
-              | ("[" assignment "]")* ;
+
+/* =========================
+   ARRAYS
+   ========================= */
+
+arrayLiteral  = "[" arrayItems? "]" ;
+
+arrayItems    = assignment ("," assignment)* ;
+
+
+
+/* =========================
+   FUNCTIONS
+   ========================= */
 
 funcCall      = IDENT "(" argList? ")" ;
 
 argList       = assignment ("," assignment)* ;
+
+
+
+/* =========================
+   CONTROL FLOW
+   ========================= */
+
+breakStmt     = "break" ;

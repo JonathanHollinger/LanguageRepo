@@ -196,8 +196,8 @@ class SimpleTUI
 
     @output_log = buffer.string + @output_log
 
-  ensure
-    $stdout = old_stdout
+  # ensure
+  #   $stdout = old_stdout
   end
 
   # -------------------
